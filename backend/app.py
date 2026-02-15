@@ -1,6 +1,6 @@
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-from models import db, Mood, User
+from models import db, Mood, User, Activity
 from datetime import datetime
 
 
@@ -88,6 +88,39 @@ def get_moods(user_id):
         })
 
     return jsonify(result)
+
+@app.route("/api/activity", methods=["POST"])
+def add_activity():
+    data = request.json
+
+    activity = Activity(
+        user_id=data["user_id"],
+        activity=data["activity"],
+        duration=data["duration"],
+        date=datetime.now()
+    )
+
+    db.session.add(activity)
+    db.session.commit()
+
+    return {"message": "Activity saved"}
+
+# GET activities for a user
+@app.route("/api/activity/<int:user_id>", methods=["GET"])
+def get_activities(user_id):
+    activities = Activity.query.filter_by(user_id=user_id).all()
+
+    result = []
+
+    for a in activities:
+        result.append({
+            "activity": a.activity,
+            "duration": a.duration,
+            "date": a.date.strftime("%Y-%m-%d")
+        })
+
+    return jsonify(result)
+
 
 
 # Test route
