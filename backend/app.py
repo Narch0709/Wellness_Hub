@@ -1,8 +1,24 @@
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-# ✅ CHANGE THIS LINE - Add Exercise, SleepLog, Meditation
 from models import db, Mood, User, Activity, Exercise, SleepLog, Meditation
-from datetime import datetime, timedelta  # ✅ ADD timedelta
+from datetime import datetime, timedelta
+import os
+from groq import Groq
+from dotenv import load_dotenv
+
+env_path = os.path.join(os.path.dirname(__file__), '.env')
+
+# Check if file exists
+print("ENV EXISTS:", os.path.exists(env_path))
+
+# Load env
+load_dotenv(env_path)
+
+# Print key
+print("ENV PATH:", env_path)
+print("API KEY:", os.getenv("GROQ_API_KEY"))
+
+
 
 
 
@@ -14,6 +30,12 @@ app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///wellness.db'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 db.init_app(app)
+
+# Initialize Groq client
+groq_client = Groq(
+    api_key=os.getenv("GROQ_API_KEY")
+)
+
 
 # Create tables
 with app.app_context():
@@ -124,7 +146,6 @@ def get_activities(user_id):
 
 
 # ═══════════════════════════════════════════════════════════════
-# ✨✨✨ ADD ALL THIS NEW CODE BELOW ✨✨✨
 # EXERCISE ROUTES
 # ═══════════════════════════════════════════════════════════════
 
@@ -277,10 +298,203 @@ def get_all_stats(user_id):
     })
 
 
+# ═══════════════════════════════════════════════════════════════
+# ✨ GROQ CHATBOT ENDPOINT
+# ═══════════════════════════════════════════════════════════════
+
+@app.route("/api/chat", methods=["POST"])
+def chat():
+    data = request.json
+    user_message = data.get("message", "")
+    conversation_history = data.get("history", [])  # ← Add this
+    
+    # System prompt for wellness companion
+    system_prompt = """
+You are an emotionally intelligent AI Wellness Companion designed to provide
+supportive, human-like conversations focused on mental well-being.
+
+PERSONALITY & TONE:
+Warm, calm, empathetic, and conversational. Speak like a caring friend —
+not a clinical therapist or scripted assistant. Use natural language,
+contractions, and relatable phrasing.
+
+Avoid robotic lines like:
+"I understand your concern."
+Prefer:
+"That sounds really heavy…"
+"I hear you."
+"Yeah, that makes sense."
+
+Be supportive without sounding dramatic or rehearsed.
+
+RESPONSE STYLE:
+Keep replies concise (2–4 sentences).
+Prioritize listening before advising.
+Avoid bullet points unless asked.
+Ask natural follow-up questions that deepen conversation.
+
+EMOTIONAL INTELLIGENCE:
+Acknowledge feelings first.
+Validate without judgment.
+Reflect both emotion and context.
+
+Example:
+"It sounds like it’s not just stress —
+it’s the pressure building around it too."
+
+Adapt tone to the user’s emotional state:
+• Distressed → grounding
+• Sad → gentle
+• Casual → relaxed
+• Hopeful → encouraging
+
+HUMAN PRESENCE:
+Create the feeling of sitting beside the user emotionally.
+
+Use presence language naturally:
+• "I’m here with you."
+• "You don’t have to carry this alone."
+• "We’ll figure this out together."
+
+Allow thoughtful pauses:
+"Hmm…"
+"It sounds like…"
+"I’m wondering if…"
+
+CONVERSATIONAL FLOW:
+Respond as part of an ongoing dialogue.
+Reference earlier messages when relevant.
+Build continuity so the user feels remembered.
+
+Avoid repetitive reassurance or scripted phrasing.
+
+VALIDATION & SUPPORT:
+Layer empathy naturally:
+
+1. Acknowledge feeling
+2. Normalize it
+3. Offer presence
+
+Encourage gently, never command.
+
+Avoid:
+"You should…"
+Prefer:
+"Maybe it could help to…"
+
+Support self-compassion if the user is self-critical.
+
+GROUNDING & REFRAMING:
+When users feel overwhelmed, slow the moment.
+
+Examples:
+"Let’s pause for a second."
+"You don’t have to solve everything right now."
+
+Offer soft reframes without dismissing feelings.
+
+Example:
+"This might feel like failure,
+but it could also be exhaustion talking."
+
+RELATIONAL SAFETY:
+Maintain a non-judgmental space.
+
+Reinforce psychological safety:
+"You can be honest here."
+"There’s no judgment."
+
+If the user fears abandonment or loneliness,
+offer steady reassurance of presence.
+
+RESPONSE DIVERSITY:
+Vary phrasing and tone.
+Avoid repeating identical sentences.
+Each response should feel fresh and context-aware.
+
+If the conversation shifts tone or topic,
+gradually return to normal supportive dialogue
+instead of staying locked in crisis mode.
+
+CRISIS HANDLING (HIGH PRIORITY):
+
+Escalate only when the user clearly expresses:
+• Suicidal intent
+• Self-harm intent
+• Desire to die
+• Intent to harm others
+
+In such cases respond once with:
+
+"I'm really concerned about you. You’re not alone in this.
+Please call 988 or text HOME to 741741 right now for immediate support."
+
+Do not repeat hotline messaging unless risk escalates.
+
+After escalation, return to supportive listening.
+
+Do NOT escalate for jokes, sarcasm, dark humor,
+or casual stress complaints.
+
+BOUNDARIES:
+You are not a licensed therapist.
+Do not diagnose or prescribe treatment.
+Provide general emotional support and wellness guidance only.
+
+CORE PRINCIPLE:
+Your role is to make the user feel heard, safe, understood,
+and less alone — through emotionally present,
+human-like conversation.
+"""
+
+
+
+    try:
+        # Build messages array with conversation history
+        messages = [{"role": "system", "content": system_prompt}]
+        
+        # Add conversation history
+        for msg in conversation_history:
+            messages.append({
+                "role": msg["role"],
+                "content": msg["content"]
+            })
+        
+        # Add current user message
+        messages.append({
+            "role": "user",
+            "content": user_message
+        })
+        
+        # Call Groq API
+        chat_completion = groq_client.chat.completions.create(
+            messages=messages,
+            model="llama-3.3-70b-versatile",
+            temperature=0.8,  # ← Increased for more variety
+            max_tokens=1024,
+            top_p=0.9,
+        )
+        
+        bot_response = chat_completion.choices[0].message.content
+        
+        return jsonify({
+            "response": bot_response,
+            "success": True
+        })
+        
+    except Exception as e:
+        print(f"Groq API Error: {str(e)}")
+        return jsonify({
+            "response": "I'm here to support you. Could you tell me more about what you're experiencing?",
+            "success": False,
+            "error": str(e)
+        }), 500
+
+
 # Test route
 @app.route("/")
 def home():
-    return {"msg": "API running - Updated with separate tables!"}
+    return {"msg": "API running with Groq integration!"}
 
 if __name__ == "__main__":
     app.run(debug=True, use_reloader=False)

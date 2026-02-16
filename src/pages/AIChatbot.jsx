@@ -3,13 +3,13 @@ import { Send, Bot, User, AlertCircle, Phone, Sparkles, Heart } from 'lucide-rea
 
 const AIChatbot = () => {
   const [messages, setMessages] = useState([
-    {
-      id: 1,
-      type: 'bot',
-      text: "Hello! 👋 I'm your wellness companion. I'm here to provide emotional support and guidance. How are you feeling today?",
-      timestamp: new Date().toISOString(),
-    }
-  ]);
+  {
+    id: 1,
+    type: 'bot',
+    text: "Hey there! 👋 How's it going?",
+    timestamp: new Date().toISOString(),
+  }
+]);
   const [inputMessage, setInputMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef(null);
@@ -22,65 +22,39 @@ const AIChatbot = () => {
     scrollToBottom();
   }, [messages]);
 
-  // Predefined responses for mental wellness support
-  const getBotResponse = (userMessage) => {
-    const message = userMessage.toLowerCase();
+  // Call backend API with Groq
+  // Call backend API with Groq
+const getBotResponse = async (userMessage) => {
+  try {
+    // Build conversation history for API
+    const history = messages
+      .filter(msg => msg.type !== 'bot' || msg.id !== 1) // Skip initial greeting
+      .map(msg => ({
+        role: msg.type === 'user' ? 'user' : 'assistant',
+        content: msg.text
+      }));
 
-    // Stress-related responses
-    if (message.includes('stress') || message.includes('stressed')) {
-      return "I understand you're feeling stressed. Remember, it's completely normal to feel this way sometimes. Here are some quick techniques that might help:\n\n✨ Take 5 deep breaths - inhale for 4, hold for 4, exhale for 4\n🧘 Try a 5-minute mindfulness exercise\n🚶 Take a short walk outside\n💬 Talk to someone you trust\n\nWould you like me to guide you through a breathing exercise?";
-    }
+    const response = await fetch('http://localhost:5000/api/chat', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ 
+        message: userMessage,
+        history: history  // ← Send conversation history
+      }),
+    });
 
-    // Anxiety-related responses
-    if (message.includes('anxious') || message.includes('anxiety') || message.includes('worried')) {
-      return "Anxiety can feel overwhelming, but you're not alone in this. Here are some grounding techniques:\n\n1️⃣ Name 5 things you can see\n2️⃣ 4 things you can touch\n3️⃣ 3 things you can hear\n4️⃣ 2 things you can smell\n5️⃣ 1 thing you can taste\n\nThis 5-4-3-2-1 technique can help bring you back to the present moment. How are you feeling right now?";
-    }
+    const data = await response.json();
+    return data.response;
+    
+  } catch (error) {
+    console.error('Error calling chat API:', error);
+    return "I'm having trouble connecting right now. Please try again in a moment. If you need immediate help, please call 988 or text HOME to 741741.";
+  }
+};
 
-    // Burnout-related responses
-    if (message.includes('burnout') || message.includes('overwhelm') || message.includes('exhausted')) {
-      return "Burnout is a serious concern, and I'm glad you're reaching out. Some signs you might need extra support:\n\n🔴 Constant fatigue and low energy\n🔴 Decreased motivation\n🔴 Difficulty concentrating\n🔴 Physical symptoms like headaches\n\nImmediate steps:\n✅ Take breaks regularly\n✅ Set clear boundaries\n✅ Prioritize rest\n✅ Consider speaking with a professional\n\nWould you like to explore our wellness resources or connect with support services?";
-    }
-
-    // Sleep-related responses
-    if (message.includes('sleep') || message.includes('insomnia') || message.includes('tired')) {
-      return "Quality sleep is essential for mental wellness. Here are some sleep hygiene tips:\n\n🌙 Maintain a consistent sleep schedule\n📱 Avoid screens 1 hour before bed\n🧘 Practice relaxation techniques\n☕ Limit caffeine after 2 PM\n🌡️ Keep your room cool and dark\n\nHave you tried creating a bedtime routine?";
-    }
-
-    // Depression-related responses (with crisis support)
-    if (message.includes('depressed') || message.includes('depression') || message.includes('sad') || message.includes('hopeless')) {
-      return "I hear that you're going through a difficult time. These feelings are valid, and it's brave of you to share them. Please know:\n\n💙 You matter and your feelings are important\n💙 This is temporary, even though it doesn't feel that way\n💙 Professional support can make a real difference\n\n⚠️ If you're experiencing thoughts of self-harm, please reach out for immediate help:\n📞 National Crisis Hotline: 988\n📱 Crisis Text Line: Text HOME to 741741\n\nWould you like me to connect you with professional support resources?";
-    }
-
-    // Crisis keywords
-    if (message.includes('suicide') || message.includes('kill myself') || message.includes('end it') || message.includes('self-harm')) {
-      return "🚨 I'm very concerned about what you've shared. Your safety is the top priority.\n\nPlease reach out for immediate help:\n\n📞 National Suicide Prevention Lifeline: 988\n📱 Crisis Text Line: Text HOME to 741741\n🏥 Or call 911 for emergency services\n\nThese services are available 24/7 with trained professionals who care and want to help. You don't have to face this alone.\n\nWould you like me to provide additional emergency resources?";
-    }
-
-    // Work-life balance
-    if (message.includes('work') || message.includes('balance') || message.includes('busy')) {
-      return "Maintaining work-life balance is crucial for your well-being. Here are some strategies:\n\n⚖️ Set clear work hours and stick to them\n📵 Create technology-free time\n🎯 Learn to say 'no' to non-essential tasks\n🎨 Make time for hobbies and activities you enjoy\n👥 Spend quality time with loved ones\n\nWhat aspect of work-life balance would you like to focus on?";
-    }
-
-    // Positive emotions
-    if (message.includes('happy') || message.includes('good') || message.includes('great') || message.includes('better')) {
-      return "That's wonderful to hear! 🌟 I'm so glad you're feeling positive. Remember to:\n\n✨ Acknowledge and celebrate these moments\n📝 Keep a gratitude journal\n💪 Build on this positive momentum\n🤝 Share your joy with others\n\nWhat's contributing to your positive feelings today?";
-    }
-
-    // Meditation and mindfulness
-    if (message.includes('meditat') || message.includes('mindful')) {
-      return "Meditation and mindfulness are excellent practices for mental wellness! 🧘\n\nFor beginners, try this simple 5-minute practice:\n1. Find a quiet, comfortable space\n2. Close your eyes and focus on your breath\n3. Notice thoughts without judgment\n4. Gently return focus to breathing\n5. Start with just 5 minutes daily\n\nWould you like access to our guided meditation library?";
-    }
-
-    // General wellness
-    if (message.includes('help') || message.includes('support')) {
-      return "I'm here to support you! 💚 I can help with:\n\n🧠 Stress management techniques\n😌 Anxiety coping strategies\n💤 Sleep improvement tips\n🏃 Exercise and activity suggestions\n🧘 Meditation guidance\n📚 Wellness resource recommendations\n🆘 Emergency support connections\n\nWhat would be most helpful for you right now?";
-    }
-
-    // Default response
-    return "Thank you for sharing that with me. I'm here to listen and support you. Could you tell me more about what you're experiencing? I can provide:\n\n• Stress relief techniques\n• Coping strategies\n• Wellness resources\n• Professional support connections\n\nWhat would be most helpful for you?";
-  };
-
-  const handleSendMessage = () => {
+  const handleSendMessage = async () => {
     if (inputMessage.trim() === '') return;
 
     // Add user message
@@ -92,20 +66,22 @@ const AIChatbot = () => {
     };
 
     setMessages([...messages, userMessage]);
+    const currentInput = inputMessage;
     setInputMessage('');
     setIsTyping(true);
 
-    // Simulate bot typing and response
-    setTimeout(() => {
-      const botResponse = {
-        id: messages.length + 2,
-        type: 'bot',
-        text: getBotResponse(inputMessage),
-        timestamp: new Date().toISOString(),
-      };
-      setMessages(prev => [...prev, botResponse]);
-      setIsTyping(false);
-    }, 1500);
+    // Get bot response from API
+    const botText = await getBotResponse(currentInput);
+    
+    const botResponse = {
+      id: messages.length + 2,
+      type: 'bot',
+      text: botText,
+      timestamp: new Date().toISOString(),
+    };
+    
+    setMessages(prev => [...prev, botResponse]);
+    setIsTyping(false);
   };
 
   const handleKeyPress = (e) => {
