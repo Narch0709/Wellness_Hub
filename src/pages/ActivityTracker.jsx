@@ -1,122 +1,184 @@
-import React, { useEffect, useState } from 'react';
-import { Dumbbell, Moon, Brain, Target, TrendingUp, Award } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Dumbbell, Moon, Brain, Plus, TrendingUp, Award, X } from 'lucide-react';
 
 const ActivityTracker = () => {
-  const [activitiesData, setActivitiesData] = useState([]);
+  // State
+  const [activities, setActivities] = useState([]);
+  const [showLogModal, setShowLogModal] = useState(false);
+  const [selectedActivity, setSelectedActivity] = useState(null);
+  const [duration, setDuration] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  
+  // Weekly stats
+  const [weeklyStats, setWeeklyStats] = useState({
+    exercise: { current: 0, goal: 300, streak: 0 },
+    sleep: { current: 0, goal: 56, streak: 0 },
+    meditation: { current: 0, goal: 140, streak: 0 },
+  });
 
-useEffect(() => {
-  const fetchActivities = async () => {
-    const user_id = localStorage.getItem("user_id");
-    console.log("USER ID:", user_id);
+  // Activity types configuration
+  const activityTypes = [
+    {
+      id: 'Exercise',
+      label: 'Exercise',
+      icon: Dumbbell,
+      color: 'from-orange-400 to-red-500',
+      bgColor: 'from-orange-50 to-red-50',
+      unit: 'minutes',
+      goal: 300,
+    },
+    {
+      id: 'Sleep',
+      label: 'Sleep',
+      icon: Moon,
+      color: 'from-indigo-400 to-purple-500',
+      bgColor: 'from-indigo-50 to-purple-50',
+      unit: 'hours',
+      goal: 56,
+    },
+    {
+      id: 'Meditation',
+      label: 'Meditation',
+      icon: Brain,
+      color: 'from-emerald-400 to-teal-500',
+      bgColor: 'from-emerald-50 to-teal-50',
+      unit: 'minutes',
+      goal: 140,
+    },
+  ];
 
+  // Load activities on mount
+  useEffect(() => {
+    loadActivities();
+  }, []);
+
+  // Load activities from backend
+  const loadActivities = async () => {
     try {
-      const res = await fetch(
-        `http://127.0.0.1:5000/api/activity/${user_id}`
-      );
-
-      const data = await res.json();
-
-      console.log("Fetched activities:", data);
-      setActivitiesData(data);
-    } catch (err) {
-      console.error(err);
+      const userId = localStorage.getItem('user_id');
+      const response = await fetch(`http://localhost:5000/api/activity/${userId}`);
+      const data = await response.json();
+      
+      setActivities(data);
+      calculateWeeklyStats(data);
+    } catch (error) {
+      console.error('Error loading activities:', error);
     }
   };
 
-  fetchActivities();
-}, []);
+  // Calculate weekly statistics
+  const calculateWeeklyStats = (data) => {
+    // Get current week start date (Monday)
+    const now = new Date();
+    const dayOfWeek = now.getDay();
+    const weekStart = new Date(now);
+    weekStart.setDate(now.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
+    weekStart.setHours(0, 0, 0, 0);
 
-const activities = [
-  {
-    id: 1,
-    title: "Exercise",
-    icon: Dumbbell,
-    current: activitiesData
-      .filter(a => a.activity === "Exercise")
-      .reduce((sum, a) => sum + a.duration, 0),
-    goal: 300,
-    unit: "minutes",
-    color: "from-orange-400 to-red-500",
-    bgColor: "from-orange-50 to-red-50",
-    streak: 5,
-  },
-  {
-    id: 2,
-    title: "Sleep",
-    icon: Moon,
-    current: activitiesData
-      .filter(a => a.activity === "Sleep")
-      .reduce((sum, a) => sum + a.duration, 0),
-    goal: 56,
-    unit: "hours",
-    color: "from-indigo-400 to-purple-500",
-    bgColor: "from-indigo-50 to-purple-50",
-    streak: 7,
-  },
-  {
-    id: 3,
-    title: "Meditation",
-    icon: Brain,
-    current: activitiesData
-      .filter(a => a.activity === "Meditation")
-      .reduce((sum, a) => sum + a.duration, 0),
-    goal: 140,
-    unit: "minutes",
-    color: "from-emerald-400 to-teal-500",
-    bgColor: "from-emerald-50 to-teal-50",
-    streak: 3,
-  },
-];
+    // Filter activities from this week
+    const weekActivities = data.filter(activity => {
+      const activityDate = new Date(activity.date);
+      return activityDate >= weekStart;
+    });
 
+    // Calculate totals
+    const exerciseTotal = weekActivities
+      .filter(a => a.activity === 'Exercise')
+      .reduce((sum, a) => sum + a.duration, 0);
+    
+    const sleepTotal = weekActivities
+      .filter(a => a.activity === 'Sleep')
+      .reduce((sum, a) => sum + a.duration, 0);
+    
+    const meditationTotal = weekActivities
+      .filter(a => a.activity === 'Meditation')
+      .reduce((sum, a) => sum + a.duration, 0);
 
-  
+    // Calculate streaks (days with activity)
+    const exerciseStreak = calculateStreak(data, 'Exercise');
+    const sleepStreak = calculateStreak(data, 'Sleep');
+    const meditationStreak = calculateStreak(data, 'Meditation');
 
-  const weeklyGoals = [
-    { day: 'Mon', exercise: 45, sleep: 7, meditation: 20 },
-    { day: 'Tue', exercise: 30, sleep: 6.5, meditation: 15 },
-    { day: 'Wed', exercise: 60, sleep: 8, meditation: 25 },
-    { day: 'Thu', exercise: 45, sleep: 7.5, meditation: 20 },
-    { day: 'Fri', exercise: 0, sleep: 7, meditation: 10 },
-    { day: 'Sat', exercise: 0, sleep: 8.5, meditation: 0 },
-    { day: 'Sun', exercise: 0, sleep: 9, meditation: 0 },
-  ];
+    setWeeklyStats({
+      exercise: { current: exerciseTotal, goal: 300, streak: exerciseStreak },
+      sleep: { current: sleepTotal, goal: 56, streak: sleepStreak },
+      meditation: { current: meditationTotal, goal: 140, streak: meditationStreak },
+    });
+  };
 
-  const achievements = [
-  {
-    id: 1,
-    title: "Workout Warrior",
-    icon: "💪",
-    unlocked:
-      activitiesData
-        .filter(a => a.activity === "Exercise")
-        .reduce((sum, a) => sum + a.duration, 0) >= 300,
-  },
-  {
-    id: 2,
-    title: "Zen Master",
-    icon: "🧘",
-    unlocked:
-      activitiesData
-        .filter(a => a.activity === "Meditation")
-        .reduce((sum, a) => sum + a.duration, 0) >= 100,
-  },
-  {
-    id: 3,
-    title: "Sleep Champion",
-    icon: "🌙",
-    unlocked:
-      activitiesData
-        .filter(a => a.activity === "Sleep")
-        .reduce((sum, a) => sum + a.duration, 0) >= 50,
-  },
-  {
-    id: 4,
-    title: "Consistency Star",
-    icon: "⭐",
-    unlocked: activitiesData.length >= 7,
-  },
-];
+  // Calculate consecutive days streak
+  const calculateStreak = (data, activityType) => {
+    const activityDates = data
+      .filter(a => a.activity === activityType)
+      .map(a => new Date(a.date).toDateString())
+      .filter((date, index, self) => self.indexOf(date) === index)
+      .sort((a, b) => new Date(b) - new Date(a));
 
+    let streak = 0;
+    let currentDate = new Date();
+
+    for (let i = 0; i < activityDates.length; i++) {
+      const activityDate = new Date(activityDates[i]);
+      const daysDiff = Math.floor((currentDate - activityDate) / (1000 * 60 * 60 * 24));
+
+      if (daysDiff === streak) {
+        streak++;
+      } else {
+        break;
+      }
+    }
+
+    return streak;
+  };
+
+  // Open log modal
+  const openLogModal = (activity) => {
+    setSelectedActivity(activity);
+    setDuration('');
+    setShowLogModal(true);
+  };
+
+  // Save activity
+  const handleSaveActivity = async () => {
+    if (!duration || duration <= 0) {
+      alert('Please enter a valid duration');
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const userId = localStorage.getItem('user_id');
+      
+      const response = await fetch('http://localhost:5000/api/activity', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          user_id: parseInt(userId),
+          activity: selectedActivity.id,
+          duration: parseInt(duration),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        setShowLogModal(false);
+        setDuration('');
+        await loadActivities();
+        alert(`${selectedActivity.label} logged successfully!`);
+      } else {
+        alert('Failed to save activity');
+      }
+    } catch (error) {
+      console.error('Error saving activity:', error);
+      alert('Failed to save activity');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <div className="space-y-8 animate-fadeIn">
@@ -135,7 +197,11 @@ const activities = [
         <div className="flex items-start justify-between mb-6">
           <div>
             <h2 className="text-3xl font-bold mb-2">This Week's Progress</h2>
-            <p className="text-white/90 text-lg">You're on track to meet your wellness goals!</p>
+            <p className="text-white/90 text-lg">
+              {weeklyStats.exercise.current + weeklyStats.meditation.current > 0 
+                ? "Great job! Keep it up!" 
+                : "Start logging your activities to track progress!"}
+            </p>
           </div>
           <div className="bg-white/20 backdrop-blur-sm rounded-2xl p-4">
             <TrendingUp className="w-8 h-8" />
@@ -145,95 +211,61 @@ const activities = [
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4">
             <p className="text-white/80 text-sm mb-1">Total Exercise</p>
-            <p className="text-3xl font-bold">
-  {activities.find(a => a.title === "Exercise")?.current} min
-</p>
-
-<p className="text-white/70 text-sm mt-1">
-  {
-    Math.round(
-      (activities.find(a => a.title === "Exercise")?.current / 300) * 100
-    )
-  }% of weekly goal
-</p>
-
+            <p className="text-3xl font-bold">{weeklyStats.exercise.current} min</p>
+            <p className="text-white/70 text-sm mt-1">
+              {Math.round((weeklyStats.exercise.current / weeklyStats.exercise.goal) * 100)}% of weekly goal
+            </p>
           </div>
           <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4">
-            <p className="text-white/80 text-sm mb-1">Avg Sleep</p>
-            <p className="text-3xl font-bold">
-  {activities.find(a => a.title === "Sleep")?.current} hrs
-</p>
-
-<p className="text-white/70 text-sm mt-1">
-  {
-    Math.min(
-  Math.round(
-    (activities.find(a => a.title === "Sleep")?.current / 56) * 100
-  ),
-  100
-)
-
-  }% of weekly goal
-</p>
-
+            <p className="text-white/80 text-sm mb-1">Total Sleep</p>
+            <p className="text-3xl font-bold">{weeklyStats.sleep.current} hrs</p>
+            <p className="text-white/70 text-sm mt-1">
+              {Math.round((weeklyStats.sleep.current / weeklyStats.sleep.goal) * 100)}% of weekly goal
+            </p>
           </div>
           <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4">
-            <p className="text-white/80 text-sm mb-1">Meditation</p>
-            <p className="text-3xl font-bold">
-  {activities.find(a => a.title === "Meditation")?.current} min
-</p>
-
-<p className="text-white/70 text-sm mt-1">
-  {
-    Math.round(
-      (activities.find(a => a.title === "Meditation")?.current / 140) * 100
-    )
-  }% of weekly goal
-</p>
-
+            <p className="text-white/80 text-sm mb-1">Total Meditation</p>
+            <p className="text-3xl font-bold">{weeklyStats.meditation.current} min</p>
+            <p className="text-white/70 text-sm mt-1">
+              {Math.round((weeklyStats.meditation.current / weeklyStats.meditation.goal) * 100)}% of weekly goal
+            </p>
           </div>
         </div>
       </div>
 
-      {/* Activity Progress Cards */}
+      {/* Activity Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {activities.map((activity) => {
-  const Icon = activity.icon;
-
-  const percentage = Math.min(
-    Math.round(
-      (activity.current / activity.goal) * 100
-    ),
-    100
-  );
-
+        {activityTypes.map((activity) => {
+          const Icon = activity.icon;
+          const stats = weeklyStats[activity.id.toLowerCase()];
+          const percentage = Math.round((stats.current / stats.goal) * 100);
           
           return (
             <div
               key={activity.id}
-              className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-xl border border-slate-200/60 hover:shadow-2xl transition-all duration-300 hover:-translate-y-1"
+              className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-xl border border-slate-200/60 hover:shadow-2xl transition-all duration-300"
             >
               <div className="flex items-start justify-between mb-4">
                 <div className={`bg-gradient-to-br ${activity.color} rounded-xl p-3 shadow-lg`}>
                   <Icon className="w-6 h-6 text-white" />
                 </div>
                 <div className="flex items-center gap-1 bg-orange-50 px-3 py-1 rounded-full">
-                  <span className="text-orange-600 font-bold text-sm">{activity.streak}</span>
+                  <span className="text-orange-600 font-bold text-sm">{stats.streak}</span>
                   <span className="text-orange-600 text-sm">🔥</span>
                 </div>
               </div>
 
-              <h3 className="text-xl font-bold text-slate-800 mb-1">{activity.title}</h3>
+              <h3 className="text-xl font-bold text-slate-800 mb-1">{activity.label}</h3>
               <p className="text-slate-600 text-sm mb-4">Weekly goal tracking</p>
 
-              {/* Progress Bar */}
+              {/* Progress Stats */}
               <div className="mb-4">
                 <div className="flex justify-between text-sm mb-2">
                   <span className="font-semibold text-slate-700">
-                    {activity.current} {activity.unit}
+                    {stats.current} {activity.unit}
                   </span>
                   <span className="font-semibold text-slate-500">
-                    {Math.max(activity.goal - activity.current, 0)}
+                    {stats.goal} {activity.unit}
                   </span>
                 </div>
                 <div className="h-3 bg-slate-100 rounded-full overflow-hidden">
@@ -245,201 +277,131 @@ const activities = [
                 <p className="text-right text-sm font-bold text-slate-700 mt-2">{percentage}%</p>
               </div>
 
-              {/* Stats */}
-              <div className={`bg-gradient-to-br ${activity.bgColor} rounded-xl p-3 border border-slate-100`}>
+              {/* Remaining Stats */}
+              <div className={`bg-gradient-to-br ${activity.bgColor} rounded-xl p-3 border border-slate-100 mb-4`}>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-slate-600">Remaining</span>
                   <span className="font-bold text-slate-800">
-                    {Math.max(activity.goal - activity.current, 0)} {activity.unit}
+                    {Math.max(0, stats.goal - stats.current)} {activity.unit}
                   </span>
                 </div>
               </div>
+
+              {/* Log Button */}
+              <button
+                onClick={() => openLogModal(activity)}
+                className={`w-full bg-gradient-to-r ${activity.color} text-white font-semibold py-3 px-4 rounded-xl hover:shadow-lg transition-all duration-300 hover:scale-105 flex items-center justify-center gap-2`}
+              >
+                <Plus className="w-5 h-5" />
+                Log {activity.label}
+              </button>
             </div>
           );
         })}
       </div>
 
-      {/* Weekly Calendar View */}
+      {/* Recent Activities */}
       <div className="bg-white/80 backdrop-blur-sm rounded-3xl p-8 shadow-xl border border-slate-200/60">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="bg-gradient-to-br from-cyan-400 to-blue-500 rounded-xl p-2.5">
-            <Target className="w-5 h-5 text-white" />
+        <h2 className="text-2xl font-bold text-slate-800 mb-6">Recent Activities</h2>
+        
+        {activities.length === 0 ? (
+          <div className="text-center py-12">
+            <p className="text-slate-500 text-lg">No activities logged yet</p>
+            <p className="text-slate-400">Start tracking your wellness journey!</p>
           </div>
-          <div>
-            <h2 className="text-2xl font-bold text-slate-800">Daily Activity Log</h2>
-            <p className="text-slate-600">Your activity breakdown for this week</p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-7 gap-3">
-          {weeklyGoals.map((day, index) => {
-            const todayIndex = new Date().getDay(); // 0 = Sun
-            const isToday = index === (todayIndex === 0 ? 6 : todayIndex - 1);
-            const hasData = day.exercise > 0 || day.meditation > 0;
-            
-            return (
-              <div
-                key={day.day}
-                className={`
-                  rounded-xl p-4 transition-all duration-300
-                  ${isToday 
-                    ? 'bg-gradient-to-br from-emerald-400 to-blue-500 shadow-lg scale-105 text-white' 
-                    : hasData
-                    ? 'bg-slate-50 hover:bg-slate-100 border border-slate-200'
-                    : 'bg-slate-50/50 border border-slate-100'
-                  }
-                `}
-              >
-                <p className={`text-xs font-bold mb-3 text-center ${isToday ? 'text-white' : 'text-slate-600'}`}>
-                  {day.day}
-                </p>
-                
-                <div className="space-y-2">
-                  {/* Exercise */}
-                  {day.exercise > 0 && (
-                    <div className={`${isToday ? 'bg-white/20' : 'bg-orange-100'} rounded-lg p-2`}>
-                      <p className={`text-xs font-semibold ${isToday ? 'text-white' : 'text-orange-700'}`}>
-                        {day.exercise}m
-                      </p>
-                      <p className={`text-xs ${isToday ? 'text-white/80' : 'text-orange-600'}`}>Exercise</p>
+        ) : (
+          <div className="space-y-3">
+            {activities.slice(0, 10).reverse().map((activity, index) => {
+              const activityConfig = activityTypes.find(a => a.id === activity.activity);
+              const Icon = activityConfig?.icon || Dumbbell;
+              
+              return (
+                <div
+                  key={index}
+                  className="flex items-center justify-between p-4 bg-slate-50 rounded-xl hover:bg-slate-100 transition-all"
+                >
+                  <div className="flex items-center gap-4">
+                    <div className={`bg-gradient-to-br ${activityConfig?.color} rounded-lg p-2`}>
+                      <Icon className="w-5 h-5 text-white" />
                     </div>
-                  )}
-                  
-                  {/* Sleep */}
-                  <div className={`${isToday ? 'bg-white/20' : 'bg-indigo-100'} rounded-lg p-2`}>
-                    <p className={`text-xs font-semibold ${isToday ? 'text-white' : 'text-indigo-700'}`}>
-                      {day.sleep}h
-                    </p>
-                    <p className={`text-xs ${isToday ? 'text-white/80' : 'text-indigo-600'}`}>Sleep</p>
+                    <div>
+                      <p className="font-semibold text-slate-800">{activity.activity}</p>
+                      <p className="text-sm text-slate-500">
+                        {new Date(activity.date).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })}
+                      </p>
+                    </div>
                   </div>
-                  
-                  {/* Meditation */}
-                  {day.meditation > 0 && (
-                    <div className={`${isToday ? 'bg-white/20' : 'bg-emerald-100'} rounded-lg p-2`}>
-                      <p className={`text-xs font-semibold ${isToday ? 'text-white' : 'text-emerald-700'}`}>
-                        {day.meditation}m
-                      </p>
-                      <p className={`text-xs ${isToday ? 'text-white/80' : 'text-emerald-600'}`}>Meditate</p>
-                    </div>
-                  )}
+                  <div className="text-right">
+                    <p className="font-bold text-slate-800">
+                      {activity.duration} {activityConfig?.unit}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* Achievements */}
-      <div className="bg-white/80 backdrop-blur-sm rounded-3xl p-8 shadow-xl border border-slate-200/60">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="bg-gradient-to-br from-yellow-400 to-orange-500 rounded-xl p-2.5">
-            <Award className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <h2 className="text-2xl font-bold text-slate-800">Achievements</h2>
-            <p className="text-slate-600">Celebrate your wellness milestones</p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {achievements.map((achievement) => (
-            <div
-              key={achievement.id}
-              className={`
-                rounded-xl p-6 text-center transition-all duration-300
-                ${achievement.unlocked
-                  ? 'bg-gradient-to-br from-yellow-50 to-orange-50 border-2 border-yellow-200 hover:scale-105'
-                  : 'bg-slate-50 border-2 border-slate-200 opacity-50'
-                }
-              `}
-            >
-              <div className="text-4xl mb-2">{achievement.icon}</div>
-              <p className={`font-bold text-sm ${achievement.unlocked ? 'text-slate-800' : 'text-slate-400'}`}>
-                {achievement.title}
-              </p>
-              {achievement.unlocked && (
-                <p className="text-xs text-emerald-600 font-semibold mt-1">Unlocked!</p>
-              )}
+      {/* Log Activity Modal */}
+      {showLogModal && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl animate-fadeIn">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-2xl font-bold text-slate-800">
+                Log {selectedActivity?.label}
+              </h3>
+              <button
+                onClick={() => setShowLogModal(false)}
+                className="p-2 hover:bg-slate-100 rounded-xl transition-all"
+              >
+                <X className="w-6 h-6 text-slate-600" />
+              </button>
             </div>
-          ))}
+
+            <div className="mb-6">
+              <label className="block text-sm font-bold text-slate-700 mb-3">
+                Duration ({selectedActivity?.unit})
+              </label>
+              <input
+                type="number"
+                value={duration}
+                onChange={(e) => setDuration(e.target.value)}
+                placeholder={`Enter ${selectedActivity?.unit}`}
+                className="w-full px-5 py-4 bg-slate-50 border-2 border-slate-200 rounded-xl focus:outline-none focus:border-blue-400 focus:bg-white transition-all duration-300 text-slate-800 placeholder-slate-400 text-lg"
+                autoFocus
+              />
+              <p className="text-xs text-slate-500 mt-2">
+                {selectedActivity?.id === 'Sleep' 
+                  ? 'Enter total hours of sleep' 
+                  : 'Enter duration in minutes'}
+              </p>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={handleSaveActivity}
+                disabled={isLoading}
+                className={`flex-1 bg-gradient-to-r ${selectedActivity?.color} text-white font-bold py-4 px-6 rounded-xl hover:shadow-xl transition-all duration-300 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100`}
+              >
+                {isLoading ? 'Saving...' : 'Save Activity'}
+              </button>
+              <button
+                onClick={() => setShowLogModal(false)}
+                className="px-6 py-4 bg-slate-100 text-slate-700 font-semibold rounded-xl hover:bg-slate-200 transition-all duration-300"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
-
-      <div className="bg-white p-4 rounded-xl">
-        <div className="bg-white p-4 rounded-xl mb-4">
-  <h2 className="font-bold mb-3">Log Activity</h2>
-
-  {/* Activity type */}
-  <select
-    id="activityType"
-    className="border p-2 rounded mr-2"
-  >
-    <option>Exercise</option>
-    <option>Sleep</option>
-    <option>Meditation</option>
-  </select>
-
-  {/* Duration */}
-  <input
-    id="duration"
-    type="number"
-    placeholder="Minutes / Hours"
-    className="border p-2 rounded mr-2 w-32"
-  />
-
-  {/* Save button */}
-  <button
-    onClick={async () => {
-      const activity =
-        document.getElementById("activityType").value;
-
-      const duration =
-        document.getElementById("duration").value;
-
-      await fetch("http://127.0.0.1:5000/api/activity", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          user_id: localStorage.getItem("user_id"),
-          activity,
-          duration,
-        }),
-      });
-
-      alert("Activity saved!");
-      setActivitiesData(prev => [
-  ...prev,
-  {
-    activity,
-    duration: Number(duration),
-    date: new Date().toISOString().split("T")[0],
-  },
-]);
-
-    }}
-    className="bg-blue-500 text-white px-4 py-2 rounded"
-  >
-    Save
-  </button>
-</div>
-
-  
-</div>
-
-      <div className="bg-white p-4 rounded-xl">
-  <h2 className="font-bold mb-2">Saved Activities</h2>
-
-  {activitiesData.map((a, i) => (
-    <div key={i} className="border-b py-1">
-      {a.activity} — {a.duration} min ({a.date})
-    </div>
-  ))}
-</div>
-
+      )}
     </div>
   );
 };
 
 export default ActivityTracker;
-
-

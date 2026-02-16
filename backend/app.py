@@ -1,7 +1,8 @@
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-from models import db, Mood, User, Activity
-from datetime import datetime
+# ✅ CHANGE THIS LINE - Add Exercise, SleepLog, Meditation
+from models import db, Mood, User, Activity, Exercise, SleepLog, Meditation
+from datetime import datetime, timedelta  # ✅ ADD timedelta
 
 
 
@@ -122,11 +123,164 @@ def get_activities(user_id):
     return jsonify(result)
 
 
+# ═══════════════════════════════════════════════════════════════
+# ✨✨✨ ADD ALL THIS NEW CODE BELOW ✨✨✨
+# EXERCISE ROUTES
+# ═══════════════════════════════════════════════════════════════
+
+@app.route("/api/exercises", methods=["POST"])
+def add_exercise():
+    data = request.json
+    exercise = Exercise(
+        user_id=data["user_id"],
+        exercise_type=data.get("exercise_type", "General"),
+        duration=data["duration"],
+        calories=data.get("calories"),
+        notes=data.get("notes", "")
+    )
+    db.session.add(exercise)
+    db.session.commit()
+    return jsonify({"message": "Exercise saved", "id": exercise.id})
+
+
+@app.route("/api/exercises/<int:user_id>", methods=["GET"])
+def get_exercises(user_id):
+    exercises = Exercise.query.filter_by(user_id=user_id).order_by(Exercise.date.desc()).all()
+    result = [{
+        "id": e.id,
+        "exercise_type": e.exercise_type,
+        "duration": e.duration,
+        "calories": e.calories,
+        "notes": e.notes,
+        "date": e.date.strftime("%Y-%m-%d %H:%M")
+    } for e in exercises]
+    return jsonify(result)
+
+
+# ═══════════════════════════════════════════════════════════════
+# SLEEP ROUTES
+# ═══════════════════════════════════════════════════════════════
+
+@app.route("/api/sleep", methods=["POST"])
+def add_sleep():
+    data = request.json
+    sleep_log = SleepLog(
+        user_id=data["user_id"],
+        duration=data["duration"],
+        quality=data.get("quality", "Good"),
+        bedtime=data.get("bedtime"),
+        wake_time=data.get("wake_time"),
+        notes=data.get("notes", "")
+    )
+    db.session.add(sleep_log)
+    db.session.commit()
+    return jsonify({"message": "Sleep logged", "id": sleep_log.id})
+
+
+@app.route("/api/sleep/<int:user_id>", methods=["GET"])
+def get_sleep_logs(user_id):
+    sleep_logs = SleepLog.query.filter_by(user_id=user_id).order_by(SleepLog.date.desc()).all()
+    result = [{
+        "id": s.id,
+        "duration": s.duration,
+        "quality": s.quality,
+        "bedtime": s.bedtime,
+        "wake_time": s.wake_time,
+        "notes": s.notes,
+        "date": s.date.strftime("%Y-%m-%d %H:%M")
+    } for s in sleep_logs]
+    return jsonify(result)
+
+
+# ═══════════════════════════════════════════════════════════════
+# MEDITATION ROUTES
+# ═══════════════════════════════════════════════════════════════
+
+@app.route("/api/meditations", methods=["POST"])
+def add_meditation():
+    data = request.json
+    meditation = Meditation(
+        user_id=data["user_id"],
+        duration=data["duration"],
+        meditation_type=data.get("meditation_type", "Mindfulness"),
+        mood_before=data.get("mood_before"),
+        mood_after=data.get("mood_after"),
+        notes=data.get("notes", "")
+    )
+    db.session.add(meditation)
+    db.session.commit()
+    return jsonify({"message": "Meditation saved", "id": meditation.id})
+
+
+@app.route("/api/meditations/<int:user_id>", methods=["GET"])
+def get_meditations(user_id):
+    meditations = Meditation.query.filter_by(user_id=user_id).order_by(Meditation.date.desc()).all()
+    result = [{
+        "id": m.id,
+        "duration": m.duration,
+        "meditation_type": m.meditation_type,
+        "mood_before": m.mood_before,
+        "mood_after": m.mood_after,
+        "notes": m.notes,
+        "date": m.date.strftime("%Y-%m-%d %H:%M")
+    } for m in meditations]
+    return jsonify(result)
+
+
+# ═══════════════════════════════════════════════════════════════
+# COMBINED WEEKLY STATS
+# ═══════════════════════════════════════════════════════════════
+
+@app.route("/api/stats/<int:user_id>", methods=["GET"])
+def get_all_stats(user_id):
+    # Calculate week start (Monday)
+    week_start = datetime.now() - timedelta(days=datetime.now().weekday())
+    week_start = week_start.replace(hour=0, minute=0, second=0, microsecond=0)
+    
+    # Get this week's exercises
+    exercises = Exercise.query.filter(
+        Exercise.user_id == user_id,
+        Exercise.date >= week_start
+    ).all()
+    exercise_total = sum(e.duration for e in exercises)
+    
+    # Get this week's sleep
+    sleep_logs = SleepLog.query.filter(
+        SleepLog.user_id == user_id,
+        SleepLog.date >= week_start
+    ).all()
+    sleep_total = sum(s.duration for s in sleep_logs)
+    
+    # Get this week's meditation
+    meditations = Meditation.query.filter(
+        Meditation.user_id == user_id,
+        Meditation.date >= week_start
+    ).all()
+    meditation_total = sum(m.duration for m in meditations)
+    
+    return jsonify({
+        "exercise": {
+            "current": exercise_total,
+            "goal": 300,
+            "percentage": round((exercise_total / 300) * 100) if exercise_total else 0
+        },
+        "sleep": {
+            "current": round(sleep_total, 1),
+            "goal": 56,
+            "percentage": round((sleep_total / 56) * 100) if sleep_total else 0
+        },
+        "meditation": {
+            "current": meditation_total,
+            "goal": 140,
+            "percentage": round((meditation_total / 140) * 100) if meditation_total else 0
+        }
+    })
+
 
 # Test route
 @app.route("/")
 def home():
-    return {"msg": "API running"}
+    return {"msg": "API running - Updated with separate tables!"}
 
 if __name__ == "__main__":
     app.run(debug=True, use_reloader=False)

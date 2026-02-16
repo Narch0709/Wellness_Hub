@@ -1,7 +1,17 @@
 from flask_sqlalchemy import SQLAlchemy
+from datetime import datetime
 
 db = SQLAlchemy()
 
+# User Model - ORIGINAL NAME
+class User(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100))
+    email = db.Column(db.String(120), unique=True)
+    password = db.Column(db.String(200))
+
+
+# Mood Model - ORIGINAL NAME
 class Mood(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer)
@@ -9,6 +19,8 @@ class Mood(db.Model):
     note = db.Column(db.Text)
     date = db.Column(db.DateTime)
 
+
+# Activity Model - ORIGINAL NAME (Keep this too!)
 class Activity(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer)
@@ -17,9 +29,36 @@ class Activity(db.Model):
     date = db.Column(db.DateTime)
 
 
-class User(db.Model):
+# Exercise Model ✨ NEW (But doesn't interfere with Activity)
+class Exercise(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(100))
-    email = db.Column(db.String(120), unique=True)
-    password = db.Column(db.String(200))
+    user_id = db.Column(db.Integer)
+    exercise_type = db.Column(db.String(100))
+    duration = db.Column(db.Integer)
+    calories = db.Column(db.Integer)
+    notes = db.Column(db.Text)
+    date = db.Column(db.DateTime, default=datetime.utcnow)
 
+
+# Sleep Model ✨ NEW
+class SleepLog(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer)
+    duration = db.Column(db.Float)
+    quality = db.Column(db.String(20))
+    bedtime = db.Column(db.String(10))
+    wake_time = db.Column(db.String(10))
+    notes = db.Column(db.Text)
+    date = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+# Meditation Model ✨ NEW
+class Meditation(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer)
+    duration = db.Column(db.Integer)
+    meditation_type = db.Column(db.String(100))
+    mood_before = db.Column(db.String(50))
+    mood_after = db.Column(db.String(50))
+    notes = db.Column(db.Text)
+    date = db.Column(db.DateTime, default=datetime.utcnow)
