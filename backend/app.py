@@ -1,10 +1,6 @@
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-<<<<<<< HEAD
-from models import db, Mood, User, Activity, Exercise, SleepLog, Meditation, Journal
-from datetime import datetime, timedelta
-=======
-from models import db, Mood, User, Activity, Exercise, SleepLog, Meditation, Feedback
+from models import db, Mood, User, Activity, Exercise, SleepLog, Meditation, Journal, Feedback
 from datetime import datetime, timedelta
 import os
 from groq import Groq
@@ -19,7 +15,6 @@ load_dotenv(env_path)
 print("ENV PATH:", env_path)
 print("API KEY:", os.getenv("GROQ_API_KEY"))
 
->>>>>>> 5bcbe20357019621e672b9790da75b6a59f809a1
 
 app = Flask(__name__)
 CORS(app)
@@ -39,20 +34,14 @@ groq_client = Groq(
 with app.app_context():
     db.create_all()
 
-<<<<<<< HEAD
+
 # ═══════════════════════════════════════════════════════════════
 # AUTH ROUTES
 # ═══════════════════════════════════════════════════════════════
-=======
->>>>>>> 5bcbe20357019621e672b9790da75b6a59f809a1
 
 @app.route("/api/register", methods=["POST"])
 def register():
     data = request.json
-<<<<<<< HEAD
-=======
-
->>>>>>> 5bcbe20357019621e672b9790da75b6a59f809a1
     existing_user = User.query.filter_by(email=data["email"]).first()
     if existing_user:
         return {"message": "Email already registered"}, 400
@@ -110,11 +99,7 @@ def get_moods(user_id):
 
 
 # ═══════════════════════════════════════════════════════════════
-<<<<<<< HEAD
-# ACTIVITY ROUTES (OLD - Keep for compatibility)
-=======
 # ACTIVITY ROUTES
->>>>>>> 5bcbe20357019621e672b9790da75b6a59f809a1
 # ═══════════════════════════════════════════════════════════════
 
 @app.route("/api/activity", methods=["POST"])
@@ -336,15 +321,7 @@ def get_all_stats(user_id):
 
 
 # ═══════════════════════════════════════════════════════════════
-<<<<<<< HEAD
-# TEST ROUTE
-# ═══════════════════════════════════════════════════════════════
-
-@app.route("/")
-def home():
-    return {"msg": "API running"}
-=======
-# ✨ FEEDBACK ROUTES
+# FEEDBACK ROUTES
 # ═══════════════════════════════════════════════════════════════
 
 @app.route("/api/feedback", methods=["POST"])
@@ -389,7 +366,7 @@ def get_all_feedback():
 
 
 # ═══════════════════════════════════════════════════════════════
-# ✨ GROQ CHATBOT ENDPOINT
+# GROQ CHATBOT ENDPOINT
 # ═══════════════════════════════════════════════════════════════
 
 @app.route("/api/chat", methods=["POST"])
@@ -427,10 +404,6 @@ Acknowledge feelings first.
 Validate without judgment.
 Reflect both emotion and context.
 
-Example:
-"It sounds like it's not just stress —
-it's the pressure building around it too."
-
 Adapt tone to the user's emotional state:
 • Distressed → grounding
 • Sad → gentle
@@ -438,102 +411,21 @@ Adapt tone to the user's emotional state:
 • Hopeful → encouraging
 
 HUMAN PRESENCE:
-Create the feeling of sitting beside the user emotionally.
-
 Use presence language naturally:
 • "I'm here with you."
 • "You don't have to carry this alone."
 • "We'll figure this out together."
 
-Allow thoughtful pauses:
-"Hmm…"
-"It sounds like…"
-"I'm wondering if…"
-
-CONVERSATIONAL FLOW:
-Respond as part of an ongoing dialogue.
-Reference earlier messages when relevant.
-Build continuity so the user feels remembered.
-
-Avoid repetitive reassurance or scripted phrasing.
-
-VALIDATION & SUPPORT:
-Layer empathy naturally:
-
-1. Acknowledge feeling
-2. Normalize it
-3. Offer presence
-
-Encourage gently, never command.
-
-Avoid:
-"You should…"
-Prefer:
-"Maybe it could help to…"
-
-Support self-compassion if the user is self-critical.
-
-GROUNDING & REFRAMING:
-When users feel overwhelmed, slow the moment.
-
-Examples:
-"Let's pause for a second."
-"You don't have to solve everything right now."
-
-Offer soft reframes without dismissing feelings.
-
-Example:
-"This might feel like failure,
-but it could also be exhaustion talking."
-
-RELATIONAL SAFETY:
-Maintain a non-judgmental space.
-
-Reinforce psychological safety:
-"You can be honest here."
-"There's no judgment."
-
-If the user fears abandonment or loneliness,
-offer steady reassurance of presence.
-
-RESPONSE DIVERSITY:
-Vary phrasing and tone.
-Avoid repeating identical sentences.
-Each response should feel fresh and context-aware.
-
-If the conversation shifts tone or topic,
-gradually return to normal supportive dialogue
-instead of staying locked in crisis mode.
-
 CRISIS HANDLING (HIGH PRIORITY):
-
-Escalate only when the user clearly expresses:
-• Suicidal intent
-• Self-harm intent
-• Desire to die
-• Intent to harm others
-
-In such cases respond once with:
-
+Escalate only when the user clearly expresses suicidal intent, self-harm intent,
+desire to die, or intent to harm others. In such cases respond once with:
 "I'm really concerned about you. You're not alone in this.
 Please call 988 or text HOME to 741741 right now for immediate support."
-
-Do not repeat hotline messaging unless risk escalates.
-
-After escalation, return to supportive listening.
-
-Do NOT escalate for jokes, sarcasm, dark humor,
-or casual stress complaints.
 
 BOUNDARIES:
 You are not a licensed therapist.
 Do not diagnose or prescribe treatment.
 Provide general emotional support and wellness guidance only.
-
-CORE PRINCIPLE:
-Your role is to make the user feel heard, safe, understood,
-and less alone — through emotionally present,
-human-like conversation.
 """
 
     try:
@@ -574,14 +466,14 @@ human-like conversation.
         }), 500
 
 
-# Test route
+# ═══════════════════════════════════════════════════════════════
+# TEST ROUTE — only one!
+# ═══════════════════════════════════════════════════════════════
+
 @app.route("/")
 def home():
     return {"msg": "API running with Groq integration!"}
 
->>>>>>> 5bcbe20357019621e672b9790da75b6a59f809a1
 
-
-# ⚠️ ALL ROUTES MUST BE ABOVE THIS LINE!
 if __name__ == "__main__":
     app.run(debug=True, use_reloader=False)

@@ -3,10 +3,6 @@ from datetime import datetime
 
 db = SQLAlchemy()
 
-<<<<<<< HEAD
-
-=======
->>>>>>> 5bcbe20357019621e672b9790da75b6a59f809a1
 # User Model
 class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -24,11 +20,7 @@ class Mood(db.Model):
     date = db.Column(db.DateTime)
 
 
-<<<<<<< HEAD
-# Activity Model (OLD - Keep for compatibility)
-=======
 # Activity Model
->>>>>>> 5bcbe20357019621e672b9790da75b6a59f809a1
 class Activity(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer)
@@ -72,20 +64,20 @@ class Meditation(db.Model):
     date = db.Column(db.DateTime, default=datetime.utcnow)
 
 
-<<<<<<< HEAD
-# Journal Model ✨ NEW
+# Journal Model ✨ (friend's addition)
 class Journal(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer)
     content = db.Column(db.Text)
     mood = db.Column(db.String(50))
-=======
-# Feedback Model ✨ NEW
+    date = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+# Feedback Model ✨ (your addition)
 class Feedback(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer)
     category = db.Column(db.String(100))
     rating = db.Column(db.Integer)
     message = db.Column(db.Text)
->>>>>>> 5bcbe20357019621e672b9790da75b6a59f809a1
     date = db.Column(db.DateTime, default=datetime.utcnow)
