@@ -3,7 +3,7 @@ from datetime import datetime
 
 db = SQLAlchemy()
 
-# User Model - ORIGINAL NAME
+# User Model
 class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100))
@@ -11,7 +11,7 @@ class User(db.Model):
     password = db.Column(db.String(200))
 
 
-# Mood Model - ORIGINAL NAME
+# Mood Model
 class Mood(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer)
@@ -20,7 +20,7 @@ class Mood(db.Model):
     date = db.Column(db.DateTime)
 
 
-# Activity Model - ORIGINAL NAME (Keep this too!)
+# Activity Model
 class Activity(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer)
@@ -29,7 +29,7 @@ class Activity(db.Model):
     date = db.Column(db.DateTime)
 
 
-# Exercise Model ✨ NEW (But doesn't interfere with Activity)
+# Exercise Model
 class Exercise(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer)
@@ -40,7 +40,7 @@ class Exercise(db.Model):
     date = db.Column(db.DateTime, default=datetime.utcnow)
 
 
-# Sleep Model ✨ NEW
+# Sleep Model
 class SleepLog(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer)
@@ -52,7 +52,7 @@ class SleepLog(db.Model):
     date = db.Column(db.DateTime, default=datetime.utcnow)
 
 
-# Meditation Model ✨ NEW
+# Meditation Model
 class Meditation(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer)
@@ -61,4 +61,14 @@ class Meditation(db.Model):
     mood_before = db.Column(db.String(50))
     mood_after = db.Column(db.String(50))
     notes = db.Column(db.Text)
+    date = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+# Feedback Model ✨ NEW
+class Feedback(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer)
+    category = db.Column(db.String(100))
+    rating = db.Column(db.Integer)
+    message = db.Column(db.Text)
     date = db.Column(db.DateTime, default=datetime.utcnow)

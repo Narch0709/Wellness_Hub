@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { MessageSquare, Send, Shield, ThumbsUp, Star } from 'lucide-react';
 
 const Feedback = () => {
@@ -6,6 +6,13 @@ const Feedback = () => {
   const [category, setCategory] = useState('');
   const [rating, setRating] = useState(0);
   const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const user_id = localStorage.getItem('user_id');
+
+  // Ref to scroll to the form
+  const formRef = useRef(null);
 
   const categories = [
     'App Experience',
@@ -16,16 +23,48 @@ const Feedback = () => {
     'Other',
   ];
 
-  const handleSubmit = (e) => {
+  // Called by tile buttons — sets category AND scrolls down to form
+  const handleTileClick = (cat) => {
+    setCategory(cat);
+    setTimeout(() => {
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (feedback.trim() && category && rating > 0) {
-      setSubmitted(true);
-      setTimeout(() => {
-        setFeedback('');
-        setCategory('');
-        setRating(0);
-        setSubmitted(false);
-      }, 3000);
+    if (!feedback.trim() || !category || rating === 0) return;
+
+    setLoading(true);
+    setError('');
+
+    try {
+      const res = await fetch('http://localhost:5000/api/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_id: user_id,
+          category: category,
+          rating: rating,
+          message: feedback,
+        }),
+      });
+
+      if (res.ok) {
+        setSubmitted(true);
+        setTimeout(() => {
+          setFeedback('');
+          setCategory('');
+          setRating(0);
+          setSubmitted(false);
+        }, 3000);
+      } else {
+        setError('Failed to submit. Please try again.');
+      }
+    } catch (err) {
+      setError('Server error. Make sure Flask is running.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -50,15 +89,59 @@ const Feedback = () => {
           <div>
             <h3 className="text-lg font-bold text-slate-800 mb-1">100% Anonymous & Confidential</h3>
             <p className="text-slate-600 leading-relaxed">
-              Your feedback is completely anonymous. We don't collect any identifying information. 
+              Your feedback is completely anonymous. We don't collect any identifying information.
               Your honest thoughts help us create a better wellness experience for everyone.
             </p>
           </div>
         </div>
       </div>
 
+      {/* Quick Feedback Tiles — clicking these pre-fills category and scrolls to form */}
+      {!submitted && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl p-6 shadow-xl text-white">
+            <h3 className="text-xl font-bold mb-2">💡 Suggestions</h3>
+            <p className="text-white/90 mb-4">
+              Have an idea for a new feature? We'd love to hear it!
+            </p>
+            <button
+              onClick={() => handleTileClick('Feature Request')}
+              className="bg-white text-purple-600 font-semibold px-5 py-2.5 rounded-lg hover:shadow-lg transition-all duration-300 text-sm"
+            >
+              Share Idea
+            </button>
+          </div>
+
+          <div className="bg-gradient-to-br from-blue-500 to-cyan-500 rounded-2xl p-6 shadow-xl text-white">
+            <h3 className="text-xl font-bold mb-2">🐛 Report Issue</h3>
+            <p className="text-white/90 mb-4">
+              Encountered a bug? Let us know so we can fix it!
+            </p>
+            <button
+              onClick={() => handleTileClick('Bug Report')}
+              className="bg-white text-blue-600 font-semibold px-5 py-2.5 rounded-lg hover:shadow-lg transition-all duration-300 text-sm"
+            >
+              Report Bug
+            </button>
+          </div>
+
+          <div className="bg-gradient-to-br from-emerald-500 to-green-500 rounded-2xl p-6 shadow-xl text-white">
+            <h3 className="text-xl font-bold mb-2">⭐ Review</h3>
+            <p className="text-white/90 mb-4">
+              Share your overall experience with the app!
+            </p>
+            <button
+              onClick={() => handleTileClick('App Experience')}
+              className="bg-white text-emerald-600 font-semibold px-5 py-2.5 rounded-lg hover:shadow-lg transition-all duration-300 text-sm"
+            >
+              Write Review
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Feedback Form */}
-      <div className="bg-white/80 backdrop-blur-sm rounded-3xl p-8 shadow-xl border border-slate-200/60">
+      <div ref={formRef} className="bg-white/80 backdrop-blur-sm rounded-3xl p-8 shadow-xl border border-slate-200/60">
         {submitted ? (
           <div className="text-center py-12 animate-fadeIn">
             <div className="w-20 h-20 bg-gradient-to-br from-emerald-400 to-blue-500 rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg">
@@ -71,6 +154,23 @@ const Feedback = () => {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
+
+            {/* Banner showing which category was pre-selected from tile */}
+            {category && (
+              <div className="bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 flex items-center justify-between">
+                <p className="text-blue-700 font-semibold text-sm">
+                  📝 Category selected: <span className="text-blue-900">{category}</span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setCategory('')}
+                  className="text-blue-400 hover:text-blue-700 font-bold text-sm"
+                >
+                  ✕ change
+                </button>
+              </div>
+            )}
+
             {/* Rating Section */}
             <div>
               <label className="block text-lg font-bold text-slate-800 mb-3">
@@ -147,15 +247,22 @@ const Feedback = () => {
               </p>
             </div>
 
+            {/* Error Message */}
+            {error && (
+              <p className="text-red-500 text-sm font-medium bg-red-50 px-4 py-3 rounded-xl border border-red-200">
+                ⚠️ {error}
+              </p>
+            )}
+
             {/* Submit Button */}
             <div className="flex gap-4">
               <button
                 type="submit"
-                disabled={!feedback.trim() || !category || rating === 0}
+                disabled={!feedback.trim() || !category || rating === 0 || loading}
                 className="flex-1 bg-gradient-to-r from-emerald-400 to-blue-500 text-white font-bold py-4 px-6 rounded-xl hover:shadow-xl transition-all duration-300 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 flex items-center justify-center gap-2"
               >
                 <Send className="w-5 h-5" />
-                Submit Feedback
+                {loading ? 'Submitting...' : 'Submit Feedback'}
               </button>
               <button
                 type="button"
@@ -163,6 +270,7 @@ const Feedback = () => {
                   setFeedback('');
                   setCategory('');
                   setRating(0);
+                  setError('');
                 }}
                 className="px-6 py-4 bg-slate-100 text-slate-700 font-semibold rounded-xl hover:bg-slate-200 transition-all duration-300"
               >
@@ -172,50 +280,6 @@ const Feedback = () => {
           </form>
         )}
       </div>
-
-      {/* Quick Feedback Options */}
-      {!submitted && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl p-6 shadow-xl text-white">
-            <h3 className="text-xl font-bold mb-2">💡 Suggestions</h3>
-            <p className="text-white/90 mb-4">
-              Have an idea for a new feature? We'd love to hear it!
-            </p>
-            <button 
-              onClick={() => setCategory('Feature Request')}
-              className="bg-white text-purple-600 font-semibold px-5 py-2.5 rounded-lg hover:shadow-lg transition-all duration-300 text-sm"
-            >
-              Share Idea
-            </button>
-          </div>
-
-          <div className="bg-gradient-to-br from-blue-500 to-cyan-500 rounded-2xl p-6 shadow-xl text-white">
-            <h3 className="text-xl font-bold mb-2">🐛 Report Issue</h3>
-            <p className="text-white/90 mb-4">
-              Encountered a bug? Let us know so we can fix it!
-            </p>
-            <button 
-              onClick={() => setCategory('Bug Report')}
-              className="bg-white text-blue-600 font-semibold px-5 py-2.5 rounded-lg hover:shadow-lg transition-all duration-300 text-sm"
-            >
-              Report Bug
-            </button>
-          </div>
-
-          <div className="bg-gradient-to-br from-emerald-500 to-green-500 rounded-2xl p-6 shadow-xl text-white">
-            <h3 className="text-xl font-bold mb-2">⭐ Review</h3>
-            <p className="text-white/90 mb-4">
-              Share your overall experience with the app!
-            </p>
-            <button 
-              onClick={() => setCategory('App Experience')}
-              className="bg-white text-emerald-600 font-semibold px-5 py-2.5 rounded-lg hover:shadow-lg transition-all duration-300 text-sm"
-            >
-              Write Review
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Recent Improvements */}
       <div className="bg-white/80 backdrop-blur-sm rounded-3xl p-8 shadow-xl border border-slate-200/60">

@@ -1,6 +1,6 @@
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-from models import db, Mood, User, Activity, Exercise, SleepLog, Meditation
+from models import db, Mood, User, Activity, Exercise, SleepLog, Meditation, Feedback
 from datetime import datetime, timedelta
 import os
 from groq import Groq
@@ -8,18 +8,12 @@ from dotenv import load_dotenv
 
 env_path = os.path.join(os.path.dirname(__file__), '.env')
 
-# Check if file exists
 print("ENV EXISTS:", os.path.exists(env_path))
 
-# Load env
 load_dotenv(env_path)
 
-# Print key
 print("ENV PATH:", env_path)
 print("API KEY:", os.getenv("GROQ_API_KEY"))
-
-
-
 
 
 app = Flask(__name__)
@@ -36,16 +30,15 @@ groq_client = Groq(
     api_key=os.getenv("GROQ_API_KEY")
 )
 
-
 # Create tables
 with app.app_context():
     db.create_all()
+
 
 @app.route("/api/register", methods=["POST"])
 def register():
     data = request.json
 
-    # check if email already exists
     existing_user = User.query.filter_by(email=data["email"]).first()
 
     if existing_user:
@@ -81,7 +74,10 @@ def login():
         return {"message": "Invalid credentials"}, 401
 
 
-# POST mood
+# ═══════════════════════════════════════════════════════════════
+# MOOD ROUTES
+# ═══════════════════════════════════════════════════════════════
+
 @app.route("/api/moods", methods=["POST"])
 def add_mood():
     data = request.json
@@ -98,6 +94,7 @@ def add_mood():
 
     return jsonify({"message": "Mood saved"})
 
+
 @app.route("/api/moods/<int:user_id>", methods=["GET"])
 def get_moods(user_id):
     moods = Mood.query.filter_by(user_id=user_id).all()
@@ -111,6 +108,11 @@ def get_moods(user_id):
         })
 
     return jsonify(result)
+
+
+# ═══════════════════════════════════════════════════════════════
+# ACTIVITY ROUTES
+# ═══════════════════════════════════════════════════════════════
 
 @app.route("/api/activity", methods=["POST"])
 def add_activity():
@@ -128,7 +130,7 @@ def add_activity():
 
     return {"message": "Activity saved"}
 
-# GET activities for a user
+
 @app.route("/api/activity/<int:user_id>", methods=["GET"])
 def get_activities(user_id):
     activities = Activity.query.filter_by(user_id=user_id).all()
@@ -254,31 +256,27 @@ def get_meditations(user_id):
 
 @app.route("/api/stats/<int:user_id>", methods=["GET"])
 def get_all_stats(user_id):
-    # Calculate week start (Monday)
     week_start = datetime.now() - timedelta(days=datetime.now().weekday())
     week_start = week_start.replace(hour=0, minute=0, second=0, microsecond=0)
-    
-    # Get this week's exercises
+
     exercises = Exercise.query.filter(
         Exercise.user_id == user_id,
         Exercise.date >= week_start
     ).all()
     exercise_total = sum(e.duration for e in exercises)
-    
-    # Get this week's sleep
+
     sleep_logs = SleepLog.query.filter(
         SleepLog.user_id == user_id,
         SleepLog.date >= week_start
     ).all()
     sleep_total = sum(s.duration for s in sleep_logs)
-    
-    # Get this week's meditation
+
     meditations = Meditation.query.filter(
         Meditation.user_id == user_id,
         Meditation.date >= week_start
     ).all()
     meditation_total = sum(m.duration for m in meditations)
-    
+
     return jsonify({
         "exercise": {
             "current": exercise_total,
@@ -299,6 +297,51 @@ def get_all_stats(user_id):
 
 
 # ═══════════════════════════════════════════════════════════════
+# ✨ FEEDBACK ROUTES
+# ═══════════════════════════════════════════════════════════════
+
+@app.route("/api/feedback", methods=["POST"])
+def add_feedback():
+    data = request.json
+    fb = Feedback(
+        user_id=data.get("user_id"),
+        category=data.get("category"),
+        rating=data.get("rating"),
+        message=data.get("message")
+    )
+    db.session.add(fb)
+    db.session.commit()
+    return jsonify({"message": "Feedback saved", "id": fb.id})
+
+
+@app.route("/api/feedback/<int:user_id>", methods=["GET"])
+def get_feedback(user_id):
+    feedbacks = Feedback.query.filter_by(user_id=user_id).order_by(Feedback.date.desc()).all()
+    result = [{
+        "id": f.id,
+        "category": f.category,
+        "rating": f.rating,
+        "message": f.message,
+        "date": f.date.strftime("%Y-%m-%d %H:%M")
+    } for f in feedbacks]
+    return jsonify(result)
+
+
+@app.route("/api/feedback/all", methods=["GET"])
+def get_all_feedback():
+    feedbacks = Feedback.query.order_by(Feedback.date.desc()).all()
+    result = [{
+        "id": f.id,
+        "user_id": f.user_id,
+        "category": f.category,
+        "rating": f.rating,
+        "message": f.message,
+        "date": f.date.strftime("%Y-%m-%d %H:%M")
+    } for f in feedbacks]
+    return jsonify(result)
+
+
+# ═══════════════════════════════════════════════════════════════
 # ✨ GROQ CHATBOT ENDPOINT
 # ═══════════════════════════════════════════════════════════════
 
@@ -306,9 +349,8 @@ def get_all_stats(user_id):
 def chat():
     data = request.json
     user_message = data.get("message", "")
-    conversation_history = data.get("history", [])  # ← Add this
-    
-    # System prompt for wellness companion
+    conversation_history = data.get("history", [])
+
     system_prompt = """
 You are an emotionally intelligent AI Wellness Companion designed to provide
 supportive, human-like conversations focused on mental well-being.
@@ -339,10 +381,10 @@ Validate without judgment.
 Reflect both emotion and context.
 
 Example:
-"It sounds like it’s not just stress —
-it’s the pressure building around it too."
+"It sounds like it's not just stress —
+it's the pressure building around it too."
 
-Adapt tone to the user’s emotional state:
+Adapt tone to the user's emotional state:
 • Distressed → grounding
 • Sad → gentle
 • Casual → relaxed
@@ -352,14 +394,14 @@ HUMAN PRESENCE:
 Create the feeling of sitting beside the user emotionally.
 
 Use presence language naturally:
-• "I’m here with you."
-• "You don’t have to carry this alone."
-• "We’ll figure this out together."
+• "I'm here with you."
+• "You don't have to carry this alone."
+• "We'll figure this out together."
 
 Allow thoughtful pauses:
 "Hmm…"
 "It sounds like…"
-"I’m wondering if…"
+"I'm wondering if…"
 
 CONVERSATIONAL FLOW:
 Respond as part of an ongoing dialogue.
@@ -388,8 +430,8 @@ GROUNDING & REFRAMING:
 When users feel overwhelmed, slow the moment.
 
 Examples:
-"Let’s pause for a second."
-"You don’t have to solve everything right now."
+"Let's pause for a second."
+"You don't have to solve everything right now."
 
 Offer soft reframes without dismissing feelings.
 
@@ -402,7 +444,7 @@ Maintain a non-judgmental space.
 
 Reinforce psychological safety:
 "You can be honest here."
-"There’s no judgment."
+"There's no judgment."
 
 If the user fears abandonment or loneliness,
 offer steady reassurance of presence.
@@ -426,7 +468,7 @@ Escalate only when the user clearly expresses:
 
 In such cases respond once with:
 
-"I'm really concerned about you. You’re not alone in this.
+"I'm really concerned about you. You're not alone in this.
 Please call 988 or text HOME to 741741 right now for immediate support."
 
 Do not repeat hotline messaging unless risk escalates.
@@ -447,41 +489,35 @@ and less alone — through emotionally present,
 human-like conversation.
 """
 
-
-
     try:
-        # Build messages array with conversation history
         messages = [{"role": "system", "content": system_prompt}]
-        
-        # Add conversation history
+
         for msg in conversation_history:
             messages.append({
                 "role": msg["role"],
                 "content": msg["content"]
             })
-        
-        # Add current user message
+
         messages.append({
             "role": "user",
             "content": user_message
         })
-        
-        # Call Groq API
+
         chat_completion = groq_client.chat.completions.create(
             messages=messages,
             model="llama-3.3-70b-versatile",
-            temperature=0.8,  # ← Increased for more variety
+            temperature=0.8,
             max_tokens=1024,
             top_p=0.9,
         )
-        
+
         bot_response = chat_completion.choices[0].message.content
-        
+
         return jsonify({
             "response": bot_response,
             "success": True
         })
-        
+
     except Exception as e:
         print(f"Groq API Error: {str(e)}")
         return jsonify({
@@ -495,6 +531,7 @@ human-like conversation.
 @app.route("/")
 def home():
     return {"msg": "API running with Groq integration!"}
+
 
 if __name__ == "__main__":
     app.run(debug=True, use_reloader=False)
