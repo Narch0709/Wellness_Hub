@@ -12,9 +12,9 @@ const Sidebar = ({ navItems, currentPage, setCurrentPage, user, onLogout }) => {
           </div>
           <div>
             <h1 className="text-xl font-bold bg-gradient-to-r from-slate-800 to-slate-600 bg-clip-text text-transparent">
-              WellnessHub
+              Wellness Hub
             </h1>
-            <p className="text-xs text-slate-500 font-medium">Employee Wellness</p>
+            <p className="text-xs text-slate-500 font-medium"></p>
           </div>
         </div>
       </div>

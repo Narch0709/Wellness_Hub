@@ -63,8 +63,7 @@ const Dashboard = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-4xl font-bold bg-gradient-to-r from-slate-800 to-slate-600 bg-clip-text text-transparent mb-2">
-            Welcome Back! 👋
-          </h1>
+            Welcome to Wellness Hub 👋</h1>
           <p className="text-slate-600 text-lg">
             Here's your wellness overview for today
           </p>

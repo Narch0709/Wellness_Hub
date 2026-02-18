@@ -157,9 +157,9 @@ const Signup = ({ onSignup, onSwitchToLogin }) => {
               </div>
               <div>
                 <h1 className="text-4xl font-bold bg-gradient-to-r from-slate-800 to-slate-600 bg-clip-text text-transparent">
-                  WellnessHub
+                  Wellness Hub
                 </h1>
-                <p className="text-slate-600 font-medium">Employee Wellness Platform</p>
+                <p className="text-slate-600 font-medium"></p>
               </div>
             </div>
 
@@ -205,7 +205,7 @@ const Signup = ({ onSignup, onSwitchToLogin }) => {
               <Sparkles className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-slate-800">WellnessHub</h1>
+              <h1 className="text-2xl font-bold text-slate-800"></h1>
               <p className="text-sm text-slate-600">Employee Wellness</p>
             </div>
           </div>
