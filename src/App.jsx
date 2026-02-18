@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   LayoutDashboard, 
   Heart, 
@@ -16,16 +16,36 @@ import ActivityTracker from './pages/ActivityTracker';
 import Feedback from './pages/Feedback';
 import Support from './pages/Support';
 import AIChatbot from './pages/AIChatbot';
+import Appointment from './pages/Appointment';
 
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import Sidebar from './components/Sidebar';
 
+
 function App() {
+  // Initialize state from localStorage to persist login
   const [currentPage, setCurrentPage] = useState('dashboard');
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(() => {
+    const saved = localStorage.getItem('isLoggedIn');
+    return saved === 'true';
+  });
   const [showSignup, setShowSignup] = useState(false);
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => {
+    const savedUser = localStorage.getItem('user');
+    return savedUser ? JSON.parse(savedUser) : null;
+  });
+  const [appointmentCounselorId, setAppointmentCounselorId] = useState(null);
+
+  // Save login state to localStorage whenever it changes
+  useEffect(() => {
+    localStorage.setItem('isLoggedIn', isLoggedIn.toString());
+    if (user) {
+      localStorage.setItem('user', JSON.stringify(user));
+    } else {
+      localStorage.removeItem('user');
+    }
+  }, [isLoggedIn, user]);
 
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -54,10 +74,18 @@ function App() {
     setIsLoggedIn(false);
     setShowSignup(false);
     setCurrentPage('dashboard');
+    localStorage.removeItem('isLoggedIn');
+    localStorage.removeItem('user');
   };
 
   const switchToSignup = () => setShowSignup(true);
   const switchToLogin = () => setShowSignup(false);
+
+  // Function to navigate to appointment page with counselor ID
+  const navigateToAppointment = (counselorId) => {
+    setAppointmentCounselorId(counselorId);
+    setCurrentPage('appointment');
+  };
 
   const renderPage = () => {
     switch (currentPage) {
@@ -67,7 +95,8 @@ function App() {
       case 'activity': return <ActivityTracker />;
       case 'feedback': return <Feedback />;
       case 'chatbot': return <AIChatbot />;
-      case 'support': return <Support />;
+      case 'support': return <Support onNavigateToAppointment={navigateToAppointment} />;
+      case 'appointment': return <Appointment counselorId={appointmentCounselorId} onBack={() => setCurrentPage('support')} />;
       default: return <Dashboard />;
     }
   };

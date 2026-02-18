@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Phone, MessageCircle, Mail, Clock, AlertCircle, Heart, Users, Video, Calendar, Award, X } from 'lucide-react';
 
-const Support = () => {
+const Support = ({ onNavigateToAppointment }) => {
   const [requestType, setRequestType] = useState('');
   const [urgency, setUrgency] = useState('');
   const [showCounselors, setShowCounselors] = useState(false);
@@ -118,7 +118,7 @@ const Support = () => {
   ];
 
   // Floating Modal Component
-  const CounselorModal = ({ counselor, onClose }) => {
+  const CounselorModal = ({ counselor, onClose, onNavigateToAppointment }) => {
     if (!counselor) return null;
 
     return (
@@ -199,19 +199,26 @@ const Support = () => {
               </div>
             </div>
 
-            {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row gap-3 pt-4">
-              <button className="flex-1 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold py-4 px-6 rounded-xl hover:shadow-lg transition-all duration-300 hover:scale-105 flex items-center justify-center gap-2">
+            {/* Action Button */}
+            <div className="pt-4">
+              <button 
+                onClick={() => {
+                  console.log('Book Appointment clicked in modal!');
+                  console.log('Counselor ID:', counselor.id);
+                  console.log('onNavigateToAppointment function exists?', !!onNavigateToAppointment);
+                  onClose();
+                  // Navigate to appointment page with counselor info
+                  if (onNavigateToAppointment) {
+                    console.log('Calling onNavigateToAppointment...');
+                    onNavigateToAppointment(counselor.id);
+                  } else {
+                    console.error('onNavigateToAppointment is not defined!');
+                  }
+                }}
+                className="w-full bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold py-4 px-6 rounded-xl hover:shadow-lg transition-all duration-300 hover:scale-105 flex items-center justify-center gap-2"
+              >
                 <Calendar className="w-5 h-5" />
-                Book Appointment
-              </button>
-              <button className="flex-1 bg-slate-100 text-slate-700 font-bold py-4 px-6 rounded-xl hover:bg-slate-200 transition-all duration-300 flex items-center justify-center gap-2">
-                <MessageCircle className="w-5 h-5" />
-                Send Message
-              </button>
-              <button className="bg-blue-50 text-blue-600 font-bold py-4 px-6 rounded-xl hover:bg-blue-100 transition-all duration-300 flex items-center justify-center gap-2">
-                <Video className="w-5 h-5" />
-                Video Call
+                Book Appointment Now
               </button>
             </div>
           </div>
@@ -344,8 +351,22 @@ const Support = () => {
                       </div>
                     </div>
 
-                    <button className="w-full bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-semibold py-2 px-4 rounded-lg hover:shadow-md transition-all duration-300 text-sm">
-                      View Full Profile →
+                    <button 
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        console.log('Book Appointment clicked on card!');
+                        console.log('Counselor ID:', counselor.id);
+                        console.log('onNavigateToAppointment function exists?', !!onNavigateToAppointment);
+                        if (onNavigateToAppointment) {
+                          console.log('Calling onNavigateToAppointment...');
+                          onNavigateToAppointment(counselor.id);
+                        } else {
+                          console.error('onNavigateToAppointment is not defined!');
+                        }
+                      }}
+                      className="w-full bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-semibold py-2 px-4 rounded-lg hover:shadow-md transition-all duration-300 text-sm"
+                    >
+                      Book Appointment →
                     </button>
                   </div>
                 </div>
@@ -463,6 +484,7 @@ const Support = () => {
         <CounselorModal
           counselor={selectedCounselor}
           onClose={() => setSelectedCounselor(null)}
+          onNavigateToAppointment={onNavigateToAppointment}
         />
       )}
 
