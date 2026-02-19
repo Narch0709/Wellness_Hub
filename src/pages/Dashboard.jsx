@@ -1,164 +1,390 @@
 import React, { useState, useEffect } from 'react';
-import { TrendingDown, Heart, Brain, Smile, ArrowUp, Activity, Calendar } from 'lucide-react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from 'recharts';
+import { TrendingDown, Heart, Brain, Smile, ArrowUp, Activity, Calendar, Moon, Flame, Wind, BookOpen } from 'lucide-react';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Legend } from 'recharts';
 
-const Dashboard = () => {
-  // State for all data
-  const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState({
-    moodScore: 0,
-    stressLevel: 'Loading...',
-    wellnessScore: 0,
-    activityScore: 0,
+const API = 'http://127.0.0.1:5000/api';
+
+// ─── helpers ────────────────────────────────────────────────────────────────
+const moodValues = { happy: 10, neutral: 7, stressed: 4, burnout: 2 };
+const moodToWellness = { happy: 85, neutral: 65, stressed: 45, burnout: 25 };
+
+const dayLabel = (dateStr) =>
+  new Date(dateStr).toLocaleDateString('en-US', { weekday: 'short' });
+
+const fmt = (dateStr) =>
+  new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+// ─── sub-components ─────────────────────────────────────────────────────────
+
+const StatCard = ({ label, value, subtitle, Icon, gradient, trend, trendUp, loading }) => (
+  <div className="relative group bg-white rounded-2xl p-6 shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border border-slate-100 overflow-hidden">
+    <div className={`absolute inset-0 bg-gradient-to-br ${gradient} opacity-0 group-hover:opacity-5 transition-opacity duration-300`} />
+    <div className="relative z-10">
+      <div className="flex items-start justify-between mb-4">
+        <div className={`bg-gradient-to-br ${gradient} rounded-xl p-3 shadow-lg`}>
+          <Icon className="w-5 h-5 text-white" />
+        </div>
+        <span className={`flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full ${trendUp ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-500'}`}>
+          <ArrowUp className={`w-3 h-3 ${!trendUp && 'rotate-180'}`} />
+          {trend}
+        </span>
+      </div>
+      <p className="text-slate-500 text-xs font-semibold uppercase tracking-widest mb-1">{label}</p>
+      <p className="text-4xl font-black text-slate-800 leading-none mb-1">
+        {loading ? <span className="inline-block w-16 h-9 bg-slate-100 rounded animate-pulse" /> : value}
+      </p>
+      <p className="text-slate-400 text-xs mt-1">{subtitle}</p>
+    </div>
+  </div>
+);
+
+const SectionHeader = ({ title, sub }) => (
+  <div className="mb-5">
+    <h2 className="text-xl font-bold text-slate-800">{title}</h2>
+    {sub && <p className="text-slate-400 text-sm mt-0.5">{sub}</p>}
+  </div>
+);
+
+const EmptyState = ({ icon: Icon, message }) => (
+  <div className="flex flex-col items-center justify-center h-40 text-slate-300 gap-3">
+    <Icon className="w-12 h-12" />
+    <p className="text-sm font-medium">{message}</p>
+  </div>
+);
+
+// ─── Activity Section ────────────────────────────────────────────────────────
+const ActivitySection = ({ activities, exercises, loading }) => {
+  // Merge activities + exercises into a unified recent list
+  const allItems = [
+    ...activities.map(a => ({ type: 'activity', name: a.activity, duration: a.duration, date: a.date, icon: Activity, color: 'from-violet-400 to-purple-500' })),
+    ...exercises.map(e => ({ type: 'exercise', name: e.exercise_type, duration: e.duration, date: e.date, calories: e.calories, icon: Flame, color: 'from-orange-400 to-rose-500' })),
+  ].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 6);
+
+  // Chart: last 7 days activity + exercise minutes
+  const last7 = [...Array(7)].map((_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (6 - i));
+    const label = d.toLocaleDateString('en-US', { weekday: 'short' });
+    const dateStr = d.toISOString().split('T')[0];
+
+    const actMins = activities
+      .filter(a => a.date.startsWith(dateStr))
+      .reduce((s, a) => s + a.duration, 0);
+
+    const exMins = exercises
+      .filter(e => e.date.startsWith(dateStr))
+      .reduce((s, e) => s + e.duration, 0);
+
+    return { day: label, Activity: actMins, Exercise: exMins };
   });
-  const [chartData, setChartData] = useState([]);
-  const [recentActivity, setRecentActivity] = useState(null);
-  const [journalCount, setJournalCount] = useState(0);
 
-  useEffect(() => {
-    fetchAllData();
-  }, []);
+  const totalMins = allItems.reduce((s, i) => s + i.duration, 0);
+  const activeDays = last7.filter(d => d.Activity + d.Exercise > 0).length;
 
-  // Fetch ALL data from backend
-  const fetchAllData = async () => {
+  return (
+    <div className="bg-white rounded-3xl p-6 shadow-md border border-slate-100">
+      <SectionHeader title="🏃 Activity & Exercise" sub="Combined view of your logged activities and workouts" />
+
+      {/* mini kpi row */}
+      <div className="grid grid-cols-3 gap-3 mb-6">
+        {[
+          { label: 'Total Minutes', value: loading ? '—' : totalMins },
+          { label: 'Active Days', value: loading ? '—' : `${activeDays}/7` },
+          { label: 'Sessions', value: loading ? '—' : allItems.length },
+        ].map(({ label, value }) => (
+          <div key={label} className="bg-slate-50 rounded-2xl p-3 text-center">
+            <p className="text-2xl font-black text-slate-800">{value}</p>
+            <p className="text-xs text-slate-400 mt-0.5">{label}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* bar chart */}
+      {loading ? (
+        <div className="h-48 bg-slate-50 rounded-2xl animate-pulse" />
+      ) : last7.some(d => d.Activity + d.Exercise > 0) ? (
+        <div className="h-48 mb-6">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={last7} barGap={2}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+              <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} unit="m" />
+              <Tooltip
+                contentStyle={{ background: '#fff', border: 'none', borderRadius: 12, boxShadow: '0 4px 20px rgba(0,0,0,.08)', fontSize: 12 }}
+                cursor={{ fill: '#f8fafc' }}
+              />
+              <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11, color: '#64748b' }} />
+              <Bar dataKey="Activity" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="Exercise" fill="#f97316" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      ) : (
+        <EmptyState icon={Activity} message="No activity data yet — start logging!" />
+      )}
+
+      {/* recent list */}
+      {allItems.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Recent Sessions</p>
+          {allItems.map((item, i) => {
+            const Icon = item.icon;
+            return (
+              <div key={i} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors">
+                <div className={`bg-gradient-to-br ${item.color} rounded-lg p-2`}>
+                  <Icon className="w-3.5 h-3.5 text-white" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-slate-700 truncate">{item.name}</p>
+                  <p className="text-xs text-slate-400">{fmt(item.date)}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-bold text-slate-700">{item.duration}m</p>
+                  {item.calories && <p className="text-xs text-slate-400">{item.calories} kcal</p>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ─── Mental Wellness Section ─────────────────────────────────────────────────
+const MentalWellnessSection = ({ moods, meditations, sleepLogs, stats, loading }) => {
+  // 7-day chart: mood wellness score + meditation mins + sleep hrs
+  const last7 = [...Array(7)].map((_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (6 - i));
+    const dateStr = d.toISOString().split('T')[0];
+    const label = d.toLocaleDateString('en-US', { weekday: 'short' });
+
+    const dayMoods = moods.filter(m => m.date.startsWith(dateStr));
+    const wellnessScore = dayMoods.length
+      ? Math.round(dayMoods.reduce((s, m) => s + (moodToWellness[m.mood] || 50), 0) / dayMoods.length)
+      : null;
+
+    const meditationMins = meditations
+      .filter(m => m.date.startsWith(dateStr))
+      .reduce((s, m) => s + m.duration, 0);
+
+    const sleepHrs = sleepLogs
+      .filter(s => s.date.startsWith(dateStr))
+      .reduce((s, sl) => s + sl.duration, 0);
+
+    return {
+      day: label,
+      Wellness: wellnessScore,
+      Meditation: meditationMins,
+      Sleep: sleepHrs ? Math.round(sleepHrs * 10) / 10 : null,
+    };
+  });
+
+  // Recent meditations
+  const recentMeds = meditations.slice(0, 4);
+  const meditationTotal = meditations.reduce((s, m) => s + m.duration, 0);
+  const avgSleep = sleepLogs.length
+    ? (sleepLogs.reduce((s, sl) => s + sl.duration, 0) / sleepLogs.length).toFixed(1)
+    : '—';
+
+  const moodBreakdown = ['happy', 'neutral', 'stressed', 'burnout'].map(m => ({
+    label: m.charAt(0).toUpperCase() + m.slice(1),
+    count: moods.filter(x => x.mood === m).length,
+    color: { happy: '#10b981', neutral: '#3b82f6', stressed: '#f97316', burnout: '#ef4444' }[m],
+  })).filter(m => m.count > 0);
+
+  const totalMoodLogs = moods.length;
+
+  return (
+    <div className="bg-white rounded-3xl p-6 shadow-md border border-slate-100">
+      <SectionHeader title="🧠 Mental Wellness" sub="Mood trends, meditation practice & sleep quality" />
+
+      {/* KPI row */}
+      <div className="grid grid-cols-3 gap-3 mb-6">
+        {[
+          { label: 'Wellness Score', value: loading ? '—' : `${stats?.wellnessScore ?? 0}%` },
+          { label: 'Meditation (total)', value: loading ? '—' : `${meditationTotal}m` },
+          { label: 'Avg Sleep', value: loading ? '—' : `${avgSleep}h` },
+        ].map(({ label, value }) => (
+          <div key={label} className="bg-slate-50 rounded-2xl p-3 text-center">
+            <p className="text-2xl font-black text-slate-800">{value}</p>
+            <p className="text-xs text-slate-400 mt-0.5">{label}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* 7-day area chart */}
+      {loading ? (
+        <div className="h-52 bg-slate-50 rounded-2xl animate-pulse mb-6" />
+      ) : last7.some(d => d.Wellness !== null) ? (
+        <div className="h-52 mb-6">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={last7}>
+              <defs>
+                <linearGradient id="wellGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#6366f1" stopOpacity={0.25} />
+                  <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="stressGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#f43f5e" stopOpacity={0.2} />
+                  <stop offset="95%" stopColor="#f43f5e" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+              <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} domain={[0, 100]} unit="%" />
+              <Tooltip
+                contentStyle={{ background: '#fff', border: 'none', borderRadius: 12, boxShadow: '0 4px 20px rgba(0,0,0,.08)', fontSize: 12 }}
+              />
+              <Area type="monotone" dataKey="Wellness" stroke="#6366f1" strokeWidth={2.5} fill="url(#wellGrad)" connectNulls dot={{ r: 3, fill: '#6366f1' }} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      ) : (
+        <EmptyState icon={Brain} message="Log your mood to see wellness trends" />
+      )}
+
+      {/* Mood breakdown */}
+      {totalMoodLogs > 0 && (
+        <div className="mb-6">
+          <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Mood Breakdown</p>
+          <div className="space-y-2">
+            {moodBreakdown.map(({ label, count, color }) => (
+              <div key={label} className="flex items-center gap-3">
+                <p className="text-xs font-medium text-slate-600 w-16">{label}</p>
+                <div className="flex-1 bg-slate-100 rounded-full h-2 overflow-hidden">
+                  <div
+                    className="h-2 rounded-full transition-all duration-700"
+                    style={{ width: `${(count / totalMoodLogs) * 100}%`, background: color }}
+                  />
+                </div>
+                <p className="text-xs text-slate-400 w-6 text-right">{count}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Recent meditations */}
+      {recentMeds.length > 0 && (
+        <div>
+          <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Recent Meditations</p>
+          <div className="space-y-2">
+            {recentMeds.map((m, i) => (
+              <div key={i} className="flex items-center gap-3 p-3 bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl">
+                <div className="bg-gradient-to-br from-indigo-400 to-purple-500 rounded-lg p-2">
+                  <Wind className="w-3.5 h-3.5 text-white" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-slate-700">{m.meditation_type}</p>
+                  <p className="text-xs text-slate-400">
+                    {m.mood_before && m.mood_after ? `${m.mood_before} → ${m.mood_after}` : fmt(m.date)}
+                  </p>
+                </div>
+                <p className="text-sm font-bold text-indigo-600">{m.duration}m</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Sleep recent */}
+      {sleepLogs.slice(0, 3).length > 0 && (
+        <div className="mt-5">
+          <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Recent Sleep</p>
+          <div className="space-y-2">
+            {sleepLogs.slice(0, 3).map((s, i) => (
+              <div key={i} className="flex items-center gap-3 p-3 bg-gradient-to-r from-blue-50 to-cyan-50 rounded-xl">
+                <div className="bg-gradient-to-br from-blue-400 to-cyan-500 rounded-lg p-2">
+                  <Moon className="w-3.5 h-3.5 text-white" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm font-semibold text-slate-700">{s.duration}h sleep</p>
+                  <p className="text-xs text-slate-400">{s.bedtime} → {s.wake_time} · {s.quality}</p>
+                </div>
+                <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                  s.quality === 'Good' || s.quality === 'Excellent' ? 'bg-emerald-100 text-emerald-600' : 'bg-amber-100 text-amber-600'
+                }`}>
+                  {s.quality}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ─── Main Dashboard ──────────────────────────────────────────────────────────
+const Dashboard = () => {
+  const [loading, setLoading] = useState(true);
+  const [moods, setMoods] = useState([]);
+  const [activities, setActivities] = useState([]);
+  const [exercises, setExercises] = useState([]);
+  const [meditations, setMeditations] = useState([]);
+  const [sleepLogs, setSleepLogs] = useState([]);
+  const [journals, setJournals] = useState([]);
+  const [stats, setStats] = useState(null);
+
+  useEffect(() => { fetchAll(); }, []);
+
+  const fetchAll = async () => {
     const userId = localStorage.getItem('user_id');
     setLoading(true);
-
     try {
-      // Fetch all APIs in parallel for speed
-      const [moodsRes, statsRes, exercisesRes, journalsRes] = await Promise.all([
-        fetch(`http://127.0.0.1:5000/api/moods/${userId}`),
-        fetch(`http://127.0.0.1:5000/api/stats/${userId}`),
-        fetch(`http://127.0.0.1:5000/api/exercises/${userId}`),
-        fetch(`http://127.0.0.1:5000/api/journals/${userId}`),
+      const [moodsRes, activitiesRes, exercisesRes, meditationsRes, sleepRes, journalsRes, statsRes] = await Promise.all([
+        fetch(`${API}/moods/${userId}`),
+        fetch(`${API}/activity/${userId}`),
+        fetch(`${API}/exercises/${userId}`),
+        fetch(`${API}/meditations/${userId}`),
+        fetch(`${API}/sleep/${userId}`),
+        fetch(`${API}/journals/${userId}`),
+        fetch(`${API}/stats/${userId}`),
       ]);
 
-      const moods = await moodsRes.json();
-      const statsData = await statsRes.json();
-      const exercises = await exercisesRes.json();
-      const journals = await journalsRes.json();
+      const [moodsData, activitiesData, exercisesData, meditationsData, sleepData, journalsData, statsData] = await Promise.all([
+        moodsRes.json(), activitiesRes.json(), exercisesRes.json(),
+        meditationsRes.json(), sleepRes.json(), journalsRes.json(), statsRes.json(),
+      ]);
 
-      // Calculate all stats
-      const moodScore = calculateMoodScore(moods);
-      const stressLevel = calculateStressLevel(moods);
-      const wellnessScore = calculateWellnessScore(statsData);
-      const activityScore = statsData.exercise.percentage || 0;
-
-      setStats({
-        moodScore,
-        stressLevel,
-        wellnessScore,
-        activityScore,
-      });
-
-      // Prepare chart data (last 7 days)
-      setChartData(prepareChartData(moods, exercises));
-
-      // Recent activity
-      if (exercises.length > 0) {
-        setRecentActivity(exercises[0]);
-      }
-
-      // Journal count
-      setJournalCount(journals.length);
-
-      setLoading(false);
-    } catch (error) {
-      console.error('Error fetching dashboard data:', error);
+      setMoods(moodsData);
+      setActivities(activitiesData);
+      setExercises(exercisesData);
+      setMeditations(meditationsData);
+      setSleepLogs(sleepData);
+      setJournals(journalsData);
+      setStats(statsData);
+    } catch (err) {
+      console.error('Dashboard fetch error:', err);
+    } finally {
       setLoading(false);
     }
   };
 
-  // Calculate mood score (0-10)
-  const calculateMoodScore = (moods) => {
-    if (!moods || moods.length === 0) return 0;
-    const moodValues = { happy: 10, neutral: 7, stressed: 4, burnout: 2 };
-    const total = moods.reduce((sum, m) => sum + (moodValues[m.mood] || 5), 0);
-    return (total / moods.length).toFixed(1);
-  };
+  // Derived top-level stats
+  const moodScore = moods.length
+    ? (moods.reduce((s, m) => s + (moodValues[m.mood] || 5), 0) / moods.length).toFixed(1)
+    : 0;
 
-  // Calculate stress level based on recent moods
-  const calculateStressLevel = (moods) => {
-    if (!moods || moods.length === 0) return 'Unknown';
+  const stressLevel = (() => {
     const last7 = moods.slice(-7);
-    const stressedCount = last7.filter(m => m.mood === 'stressed' || m.mood === 'burnout').length;
-    
-    if (stressedCount >= 5) return 'High';
-    if (stressedCount >= 3) return 'Medium';
-    return 'Low';
-  };
+    const n = last7.filter(m => m.mood === 'stressed' || m.mood === 'burnout').length;
+    return n >= 5 ? 'High' : n >= 3 ? 'Medium' : 'Low';
+  })();
 
-  // Calculate wellness score from exercise/sleep/meditation
-  const calculateWellnessScore = (statsData) => {
-    if (!statsData) return 0;
-    const { exercise, sleep, meditation } = statsData;
-    return Math.round((exercise.percentage + sleep.percentage + meditation.percentage) / 3);
-  };
+  const wellnessScore = stats
+    ? Math.round((stats.exercise.percentage + stats.sleep.percentage + stats.meditation.percentage) / 3)
+    : 0;
 
-  // Prepare data for weekly chart
-  const prepareChartData = (moods, exercises) => {
-    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const last7Days = moods.slice(-7);
-    const last7Exercises = exercises.slice(-7);
-
-    return days.map((day, index) => {
-      const mood = last7Days[index];
-      const exercise = last7Exercises[index];
-
-      const moodValues = { happy: 85, neutral: 65, stressed: 45, burnout: 25 };
-      const wellnessScore = mood ? moodValues[mood.mood] || 50 : 50;
-      const stressScore = mood ? (100 - wellnessScore) : 50;
-
-      return {
-        day,
-        wellness: wellnessScore,
-        stress: stressScore,
-        activity: exercise ? exercise.duration : 0,
-      };
-    });
-  };
+  const activityScore = stats?.exercise?.percentage ?? 0;
 
   const statCards = [
-    {
-      label: 'Mood Score',
-      value: loading ? '...' : stats.moodScore,
-      subtitle: 'out of 10',
-      icon: Smile,
-      color: 'from-yellow-400 to-orange-500',
-      bgColor: 'from-yellow-50 to-orange-50',
-      trend: stats.moodScore >= 7 ? '+12%' : '-5%',
-      trendUp: stats.moodScore >= 7,
-    },
-    {
-      label: 'Stress Level',
-      value: loading ? '...' : stats.stressLevel,
-      subtitle: stats.stressLevel === 'Low' ? 'Great job!' : stats.stressLevel === 'Medium' ? 'Watch out' : 'Need attention',
-      icon: TrendingDown,
-      color: stats.stressLevel === 'Low' ? 'from-emerald-400 to-green-500' : stats.stressLevel === 'Medium' ? 'from-yellow-400 to-orange-500' : 'from-orange-400 to-red-500',
-      bgColor: stats.stressLevel === 'Low' ? 'from-emerald-50 to-green-50' : stats.stressLevel === 'Medium' ? 'from-yellow-50 to-orange-50' : 'from-orange-50 to-red-50',
-      trend: stats.stressLevel === 'Low' ? '-8%' : '+3%',
-      trendUp: false,
-    },
-    {
-      label: 'Mental Wellness',
-      value: loading ? '...' : `${stats.wellnessScore}%`,
-      subtitle: stats.wellnessScore >= 70 ? 'Great progress' : stats.wellnessScore >= 50 ? 'Keep going' : 'Start small',
-      icon: Brain,
-      color: 'from-blue-400 to-indigo-500',
-      bgColor: 'from-blue-50 to-indigo-50',
-      trend: stats.wellnessScore >= 60 ? '+15%' : '+5%',
-      trendUp: true,
-    },
-    {
-      label: 'Activity Score',
-      value: loading ? '...' : `${stats.activityScore}%`,
-      subtitle: stats.activityScore >= 70 ? 'Keep it up!' : stats.activityScore >= 50 ? 'Almost there' : 'Let\'s start',
-      icon: Heart,
-      color: 'from-pink-400 to-rose-500',
-      bgColor: 'from-pink-50 to-rose-50',
-      trend: stats.activityScore >= 60 ? '+5%' : '+2%',
-      trendUp: true,
-    },
+    { label: 'Mood Score', value: `${moodScore}/10`, subtitle: moodScore >= 7 ? 'Feeling great!' : moodScore >= 5 ? 'Steady on' : 'Needs care', Icon: Smile, gradient: 'from-amber-400 to-orange-500', trend: moodScore >= 7 ? '+12%' : '-5%', trendUp: moodScore >= 7 },
+    { label: 'Stress Level', value: stressLevel, subtitle: stressLevel === 'Low' ? 'Keep it up!' : stressLevel === 'Medium' ? 'Watch yourself' : 'Take a break', Icon: TrendingDown, gradient: stressLevel === 'Low' ? 'from-emerald-400 to-teal-500' : stressLevel === 'Medium' ? 'from-amber-400 to-orange-500' : 'from-rose-400 to-red-500', trend: stressLevel === 'Low' ? '-8%' : '+3%', trendUp: stressLevel === 'Low' },
+    { label: 'Mental Wellness', value: `${wellnessScore}%`, subtitle: wellnessScore >= 70 ? 'Thriving' : wellnessScore >= 50 ? 'In progress' : 'Start small', Icon: Brain, gradient: 'from-indigo-400 to-violet-500', trend: wellnessScore >= 60 ? '+15%' : '+5%', trendUp: true },
+    { label: 'Activity Score', value: `${activityScore}%`, subtitle: activityScore >= 70 ? 'Very active!' : activityScore >= 40 ? 'Almost there' : "Let's move!", Icon: Heart, gradient: 'from-pink-400 to-rose-500', trend: activityScore >= 60 ? '+8%' : '+2%', trendUp: true },
   ];
 
   return (
@@ -166,210 +392,69 @@ const Dashboard = () => {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-4xl font-bold bg-gradient-to-r from-slate-800 to-slate-600 bg-clip-text text-transparent mb-2">
-            Welcome to WellnessHub 👋
-          </h1>
-          <p className="text-slate-600 text-lg">
-            Here's your wellness overview for today
-          </p>
+          <h1 className="text-4xl font-black text-slate-800 mb-1">WellnessHub 👋</h1>
+          <p className="text-slate-400 text-base">Here's your full wellness snapshot</p>
         </div>
         <div className="text-right">
-          <p className="text-sm text-slate-500 font-medium">Today</p>
-          <p className="text-xl font-bold text-slate-800">
-            {new Date().toLocaleDateString('en-US', { 
-              weekday: 'long', 
-              month: 'short', 
-              day: 'numeric' 
-            })}
+          <p className="text-xs text-slate-400 font-medium uppercase tracking-widest">Today</p>
+          <p className="text-lg font-bold text-slate-700">
+            {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
           </p>
         </div>
       </div>
 
-      {/* Motivational Card */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-emerald-400 via-blue-500 to-purple-500 rounded-3xl p-8 shadow-2xl">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl" />
-        <div className="absolute bottom-0 left-0 w-96 h-96 bg-white/5 rounded-full blur-3xl" />
+      {/* Hero banner */}
+      <div className="relative overflow-hidden bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 rounded-3xl p-8 shadow-2xl">
+        <div className="absolute -top-10 -right-10 w-60 h-60 bg-white/10 rounded-full blur-3xl" />
+        <div className="absolute -bottom-10 -left-10 w-80 h-80 bg-white/5 rounded-full blur-3xl" />
         <div className="relative z-10">
-          <div className="flex items-start justify-between mb-4">
-            <div className="bg-white/20 backdrop-blur-sm rounded-2xl px-4 py-2">
-              <p className="text-white/90 text-sm font-semibold">💡 Daily Insight</p>
-            </div>
-            <div className="bg-white/20 backdrop-blur-sm rounded-full p-3">
-              <Brain className="w-6 h-6 text-white" />
-            </div>
-          </div>
-          <h2 className="text-3xl font-bold text-white mb-3">
-            Your Mental Health Matters
-          </h2>
-          <p className="text-white/90 text-lg mb-6 max-w-2xl leading-relaxed">
-            {loading 
-              ? 'Loading your wellness data...' 
-              : `You've logged ${journalCount} journal entries and your wellness score is ${stats.wellnessScore}%. Keep nurturing your wellbeing journey!`
-            }
+          <span className="bg-white/20 backdrop-blur-sm text-white text-xs font-semibold px-3 py-1.5 rounded-full">💡 Daily Insight</span>
+          <h2 className="text-3xl font-black text-white mt-4 mb-2">Your Mental Health Matters</h2>
+          <p className="text-white/80 text-base mb-6 max-w-xl leading-relaxed">
+            {loading
+              ? 'Loading your wellness data…'
+              : `${journals.length} journal entries · Wellness score ${wellnessScore}% · ${meditations.length} meditation sessions logged. Keep going! 🌱`}
           </p>
-          <div className="flex gap-3">
-            <button className="bg-white text-emerald-600 font-semibold px-6 py-3 rounded-xl hover:shadow-xl transition-all duration-300 hover:scale-105">
-              Explore Resources
-            </button>
-            <button className="bg-white/20 backdrop-blur-sm text-white font-semibold px-6 py-3 rounded-xl hover:bg-white/30 transition-all duration-300">
-              Track Mood
-            </button>
+          <div className="flex gap-3 flex-wrap">
+            <button className="bg-white text-indigo-600 font-bold text-sm px-5 py-2.5 rounded-xl hover:shadow-lg hover:scale-105 transition-all duration-200">Explore Resources</button>
+            <button className="bg-white/20 backdrop-blur-sm text-white font-bold text-sm px-5 py-2.5 rounded-xl hover:bg-white/30 transition-all duration-200">Track Mood</button>
           </div>
         </div>
       </div>
 
-      {/* Stats Grid - REAL DATA FROM BACKEND */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {statCards.map((stat, index) => {
-          const Icon = stat.icon;
-          return (
-            <div
-              key={index}
-              className="relative group bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-1 border border-slate-200/60 overflow-hidden"
-            >
-              <div className={`absolute inset-0 bg-gradient-to-br ${stat.bgColor} opacity-0 group-hover:opacity-100 transition-opacity duration-300`} />
-              <div className="relative z-10">
-                <div className="flex items-start justify-between mb-4">
-                  <div className={`bg-gradient-to-br ${stat.color} rounded-xl p-3 shadow-lg`}>
-                    <Icon className="w-6 h-6 text-white" />
-                  </div>
-                  <div className={`flex items-center gap-1 text-sm font-semibold ${stat.trendUp ? 'text-emerald-600' : 'text-rose-600'}`}>
-                    <ArrowUp className={`w-4 h-4 ${!stat.trendUp && 'rotate-180'}`} />
-                    {stat.trend}
-                  </div>
-                </div>
-                <h3 className="text-slate-600 text-sm font-medium mb-2">{stat.label}</h3>
-                <div className="flex items-end gap-2 mb-1">
-                  <p className="text-4xl font-bold text-slate-800">{stat.value}</p>
-                </div>
-                <p className="text-slate-500 text-sm">{stat.subtitle}</p>
-              </div>
-            </div>
-          );
-        })}
+      {/* Stat cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {statCards.map((s, i) => <StatCard key={i} {...s} loading={loading} />)}
       </div>
 
-      {/* Weekly Wellness Chart - REAL DATA */}
-      <div className="bg-white/80 backdrop-blur-sm rounded-3xl p-8 shadow-xl border border-slate-200/60">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h2 className="text-2xl font-bold text-slate-800 mb-1">Weekly Wellness Trends</h2>
-            <p className="text-slate-600">Your stress levels and wellness scores from backend data</p>
-          </div>
-          <div className="flex gap-6">
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 bg-rose-500 rounded-full" />
-              <span className="text-sm text-slate-600 font-medium">Stress Level</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 bg-emerald-500 rounded-full" />
-              <span className="text-sm text-slate-600 font-medium">Wellness Score</span>
-            </div>
-          </div>
-        </div>
-        <div className="h-80">
-          {loading || chartData.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-slate-400">
-              <div className="text-center">
-                <Activity className="w-16 h-16 mx-auto mb-3 animate-pulse" />
-                <p className="text-lg">Loading your wellness data...</p>
-              </div>
-            </div>
-          ) : (
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData}>
-                <defs>
-                  <linearGradient id="stressGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#f43f5e" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="#f43f5e" stopOpacity={0}/>
-                  </linearGradient>
-                  <linearGradient id="wellnessGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis 
-                  dataKey="day" 
-                  stroke="#64748b" 
-                  style={{ fontSize: '14px', fontWeight: '500' }}
-                />
-                <YAxis 
-                  stroke="#64748b" 
-                  style={{ fontSize: '14px', fontWeight: '500' }}
-                />
-                <Tooltip 
-                  contentStyle={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                    border: 'none',
-                    borderRadius: '12px',
-                    boxShadow: '0 10px 40px rgba(0,0,0,0.1)',
-                    padding: '12px'
-                  }}
-                />
-                <Area 
-                  type="monotone" 
-                  dataKey="stress" 
-                  stroke="#f43f5e" 
-                  strokeWidth={3}
-                  fill="url(#stressGradient)" 
-                />
-                <Area 
-                  type="monotone" 
-                  dataKey="wellness" 
-                  stroke="#10b981" 
-                  strokeWidth={3}
-                  fill="url(#wellnessGradient)" 
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          )}
-        </div>
+      {/* Activity + Mental Wellness side by side on large screens */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <ActivitySection activities={activities} exercises={exercises} loading={loading} />
+        <MentalWellnessSection
+          moods={moods}
+          meditations={meditations}
+          sleepLogs={sleepLogs}
+          stats={stats ? { wellnessScore } : null}
+          loading={loading}
+        />
       </div>
 
-      {/* Recent Activity Summary */}
-      {recentActivity && (
-        <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-2xl p-6 border border-purple-100">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="bg-gradient-to-br from-purple-400 to-pink-500 rounded-xl p-2">
-              <Activity className="w-5 h-5 text-white" />
-            </div>
-            <h3 className="text-lg font-bold text-slate-800">Latest Activity</h3>
-          </div>
-          <div className="grid grid-cols-3 gap-4">
-            <div className="bg-white rounded-xl p-4">
-              <p className="text-sm text-slate-600 mb-1">Type</p>
-              <p className="text-lg font-bold text-slate-800">{recentActivity.exercise_type || 'Exercise'}</p>
-            </div>
-            <div className="bg-white rounded-xl p-4">
-              <p className="text-sm text-slate-600 mb-1">Duration</p>
-              <p className="text-lg font-bold text-slate-800">{recentActivity.duration} min</p>
-            </div>
-            <div className="bg-white rounded-xl p-4">
-              <p className="text-sm text-slate-600 mb-1">Date</p>
-              <p className="text-lg font-bold text-slate-800">{new Date(recentActivity.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</p>
+      {/* Footer quick stats */}
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+        {[
+          { label: 'Journal Entries', value: loading ? '…' : journals.length, Icon: BookOpen, color: 'from-blue-50 to-indigo-50 border-blue-100' },
+          { label: 'Wellness Goal', value: loading ? '…' : `${wellnessScore}%`, Icon: Brain, color: 'from-emerald-50 to-teal-50 border-emerald-100' },
+          { label: 'Active Days', value: loading ? '…' : [...new Set([...activities.map(a => a.date.split('T')[0]), ...exercises.map(e => e.date.split(' ')[0])])].length, Icon: Calendar, color: 'from-amber-50 to-orange-50 border-amber-100' },
+          { label: 'Meditation Sessions', value: loading ? '…' : meditations.length, Icon: Wind, color: 'from-purple-50 to-pink-50 border-purple-100' },
+        ].map(({ label, value, Icon, color }) => (
+          <div key={label} className={`bg-gradient-to-br ${color} border rounded-2xl p-5 flex items-center gap-4`}>
+            <Icon className="w-6 h-6 text-slate-400 shrink-0" />
+            <div>
+              <p className="text-2xl font-black text-slate-800">{value}</p>
+              <p className="text-xs text-slate-400 mt-0.5">{label}</p>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* Quick Stats Footer */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl p-5 border border-blue-100">
-          <p className="text-sm text-slate-600 mb-1">Journal Entries</p>
-          <p className="text-3xl font-bold text-slate-800">{loading ? '...' : journalCount}</p>
-          <p className="text-xs text-slate-500 mt-1">Total logged</p>
-        </div>
-        <div className="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-xl p-5 border border-emerald-100">
-          <p className="text-sm text-slate-600 mb-1">Wellness Goal</p>
-          <p className="text-3xl font-bold text-slate-800">{loading ? '...' : stats.wellnessScore}%</p>
-          <p className="text-xs text-slate-500 mt-1">Current progress</p>
-        </div>
-        <div className="bg-gradient-to-br from-amber-50 to-orange-50 rounded-xl p-5 border border-amber-100">
-          <p className="text-sm text-slate-600 mb-1">Active Days</p>
-          <p className="text-3xl font-bold text-slate-800">{loading ? '...' : chartData.filter(d => d.activity > 0).length}</p>
-          <p className="text-xs text-slate-500 mt-1">This week</p>
-        </div>
+        ))}
       </div>
     </div>
   );

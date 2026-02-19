@@ -130,7 +130,7 @@ def add_mood():
 @app.route("/api/moods/<int:user_id>", methods=["GET"])
 def get_moods(user_id):
     moods = Mood.query.filter_by(user_id=user_id).all()
-    return jsonify([{"mood": m.mood, "date": m.date.strftime("%Y-%m-%d")} for m in moods])
+    return jsonify([{"mood": m.mood, "date": m.date.strftime("%Y-%m-%d %H:%M")} for m in moods])
 
 
 # ═══════════════════════════════════════════════════════════════
