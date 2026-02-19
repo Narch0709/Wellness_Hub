@@ -20,12 +20,16 @@ import AIChatbot from './pages/AIChatbot';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import Sidebar from './components/Sidebar';
+import ChatbotDrawer from './components/ChatbotDrawer';
+import ProfileEditModal from './components/ProfileEditModal';
 
 function App() {
   const [currentPage, setCurrentPage] = useState('dashboard');
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [showSignup, setShowSignup] = useState(false);
   const [user, setUser] = useState(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -54,6 +58,8 @@ function App() {
     setIsLoggedIn(false);
     setShowSignup(false);
     setCurrentPage('dashboard');
+    setChatOpen(false);
+    setProfileOpen(false);
   };
 
   const switchToSignup = () => setShowSignup(true);
@@ -61,14 +67,14 @@ function App() {
 
   const renderPage = () => {
     switch (currentPage) {
-      case 'dashboard': return <Dashboard />;
-      case 'mood': return <MoodTracker />;
-      case 'wellness': return <WellnessResources />;
-      case 'activity': return <ActivityTracker />;
-      case 'feedback': return <Feedback />;
-      case 'chatbot': return <AIChatbot />;
-      case 'support': return <Support />;
-      default: return <Dashboard />;
+      case 'dashboard': return <Dashboard user={user} />;
+      case 'mood': return <MoodTracker user={user} />;
+      case 'wellness': return <WellnessResources user={user} />;
+      case 'activity': return <ActivityTracker user={user} />;
+      case 'feedback': return <Feedback user={user} />;
+      case 'chatbot': return <AIChatbot user={user} />;
+      case 'support': return <Support user={user} />;
+      default: return <Dashboard user={user} />;
     }
   };
 
@@ -88,12 +94,31 @@ function App() {
         setCurrentPage={setCurrentPage}
         user={user}
         onLogout={handleLogout}
+        onOpenChat={() => setChatOpen(true)}
+        onOpenProfile={() => setProfileOpen(true)}
       />
+
       <main className="flex-1 overflow-y-auto">
         <div className="max-w-7xl mx-auto p-8">
           {renderPage()}
         </div>
       </main>
+
+      {/* AI Chatbot Drawer — slides up from bottom of content area */}
+      <ChatbotDrawer
+        isOpen={chatOpen}
+        onClose={() => setChatOpen(false)}
+        user={user}
+      />
+
+      {/* Profile Edit Modal */}
+      {profileOpen && (
+        <ProfileEditModal
+          user={user}
+          onClose={() => setProfileOpen(false)}
+          onSave={(updatedUser) => setUser(updatedUser)}
+        />
+      )}
     </div>
   );
 }

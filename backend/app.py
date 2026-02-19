@@ -7,30 +7,21 @@ from groq import Groq
 from dotenv import load_dotenv
 
 env_path = os.path.join(os.path.dirname(__file__), '.env')
-
 print("ENV EXISTS:", os.path.exists(env_path))
-
 load_dotenv(env_path)
-
 print("ENV PATH:", env_path)
 print("API KEY:", os.getenv("GROQ_API_KEY"))
-
 
 app = Flask(__name__)
 CORS(app)
 
-# SQLite database
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///wellness.db'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 db.init_app(app)
 
-# Initialize Groq client
-groq_client = Groq(
-    api_key=os.getenv("GROQ_API_KEY")
-)
+groq_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
-# Create tables
 with app.app_context():
     db.create_all()
 
@@ -45,11 +36,7 @@ def register():
     existing_user = User.query.filter_by(email=data["email"]).first()
     if existing_user:
         return {"message": "Email already registered"}, 400
-    user = User(
-        name=data["name"],
-        email=data["email"],
-        password=data["password"]
-    )
+    user = User(name=data["name"], email=data["email"], password=data["password"])
     db.session.add(user)
     db.session.commit()
     return {"message": "User registered"}
@@ -58,14 +45,73 @@ def register():
 @app.route("/api/login", methods=["POST"])
 def login():
     data = request.json
-    user = User.query.filter_by(
-        email=data["email"],
-        password=data["password"]
-    ).first()
+    user = User.query.filter_by(email=data["email"], password=data["password"]).first()
     if user:
-        return {"message": "Login success", "user_id": user.id}
-    else:
-        return {"message": "Invalid credentials"}, 401
+        return {
+            "message": "Login success",
+            "user_id": user.id,
+            "name": user.name,
+            "email": user.email,
+            "bio": user.bio or '',
+            "avatar_color": user.avatar_color or 'blue',
+        }
+    return {"message": "Invalid credentials"}, 401
+
+
+# ═══════════════════════════════════════════════════════════════
+# ✨ PROFILE ROUTES (NEW)
+# ═══════════════════════════════════════════════════════════════
+
+@app.route("/api/profile/<int:user_id>", methods=["GET"])
+def get_profile(user_id):
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify({"message": "User not found"}), 404
+    return jsonify({
+        "id": user.id,
+        "name": user.name,
+        "email": user.email,
+        "bio": user.bio or '',
+        "avatar_color": user.avatar_color or 'blue',
+    })
+
+
+@app.route("/api/profile", methods=["PUT"])
+def update_profile():
+    data = request.json
+    user_id = data.get("user_id")
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify({"message": "User not found"}), 404
+
+    # Check email uniqueness if changed
+    if data.get("email") and data["email"] != user.email:
+        existing = User.query.filter_by(email=data["email"]).first()
+        if existing:
+            return jsonify({"message": "Email already in use"}), 400
+
+    if data.get("name"):
+        user.name = data["name"]
+    if data.get("email"):
+        user.email = data["email"]
+    if data.get("password"):
+        user.password = data["password"]
+    if "bio" in data:
+        user.bio = data["bio"]
+    if data.get("avatar_color"):
+        user.avatar_color = data["avatar_color"]
+
+    db.session.commit()
+    return jsonify({
+        "message": "Profile updated",
+        "user": {
+            "id": user.id,
+            "name": user.name,
+            "email": user.email,
+            "bio": user.bio,
+            "avatar_color": user.avatar_color,
+        }
+    })
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -75,12 +121,7 @@ def login():
 @app.route("/api/moods", methods=["POST"])
 def add_mood():
     data = request.json
-    mood = Mood(
-        user_id=data["user_id"],
-        mood=data["mood"],
-        note=data.get("note"),
-        date=datetime.now()
-    )
+    mood = Mood(user_id=data["user_id"], mood=data["mood"], note=data.get("note"), date=datetime.now())
     db.session.add(mood)
     db.session.commit()
     return jsonify({"message": "Mood saved"})
@@ -89,13 +130,7 @@ def add_mood():
 @app.route("/api/moods/<int:user_id>", methods=["GET"])
 def get_moods(user_id):
     moods = Mood.query.filter_by(user_id=user_id).all()
-    result = []
-    for m in moods:
-        result.append({
-            "mood": m.mood,
-            "date": m.date.strftime("%Y-%m-%d")
-        })
-    return jsonify(result)
+    return jsonify([{"mood": m.mood, "date": m.date.strftime("%Y-%m-%d")} for m in moods])
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -105,12 +140,7 @@ def get_moods(user_id):
 @app.route("/api/activity", methods=["POST"])
 def add_activity():
     data = request.json
-    activity = Activity(
-        user_id=data["user_id"],
-        activity=data["activity"],
-        duration=data["duration"],
-        date=datetime.now()
-    )
+    activity = Activity(user_id=data["user_id"], activity=data["activity"], duration=data["duration"], date=datetime.now())
     db.session.add(activity)
     db.session.commit()
     return {"message": "Activity saved"}
@@ -119,14 +149,7 @@ def add_activity():
 @app.route("/api/activity/<int:user_id>", methods=["GET"])
 def get_activities(user_id):
     activities = Activity.query.filter_by(user_id=user_id).all()
-    result = []
-    for a in activities:
-        result.append({
-            "activity": a.activity,
-            "duration": a.duration,
-            "date": a.date.strftime("%Y-%m-%d")
-        })
-    return jsonify(result)
+    return jsonify([{"activity": a.activity, "duration": a.duration, "date": a.date.strftime("%Y-%m-%d")} for a in activities])
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -137,11 +160,8 @@ def get_activities(user_id):
 def add_exercise():
     data = request.json
     exercise = Exercise(
-        user_id=data["user_id"],
-        exercise_type=data.get("exercise_type", "General"),
-        duration=data["duration"],
-        calories=data.get("calories"),
-        notes=data.get("notes", "")
+        user_id=data["user_id"], exercise_type=data.get("exercise_type", "General"),
+        duration=data["duration"], calories=data.get("calories"), notes=data.get("notes", "")
     )
     db.session.add(exercise)
     db.session.commit()
@@ -151,15 +171,10 @@ def add_exercise():
 @app.route("/api/exercises/<int:user_id>", methods=["GET"])
 def get_exercises(user_id):
     exercises = Exercise.query.filter_by(user_id=user_id).order_by(Exercise.date.desc()).all()
-    result = [{
-        "id": e.id,
-        "exercise_type": e.exercise_type,
-        "duration": e.duration,
-        "calories": e.calories,
-        "notes": e.notes,
-        "date": e.date.strftime("%Y-%m-%d %H:%M")
-    } for e in exercises]
-    return jsonify(result)
+    return jsonify([{
+        "id": e.id, "exercise_type": e.exercise_type, "duration": e.duration,
+        "calories": e.calories, "notes": e.notes, "date": e.date.strftime("%Y-%m-%d %H:%M")
+    } for e in exercises])
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -170,12 +185,9 @@ def get_exercises(user_id):
 def add_sleep():
     data = request.json
     sleep_log = SleepLog(
-        user_id=data["user_id"],
-        duration=data["duration"],
-        quality=data.get("quality", "Good"),
-        bedtime=data.get("bedtime"),
-        wake_time=data.get("wake_time"),
-        notes=data.get("notes", "")
+        user_id=data["user_id"], duration=data["duration"],
+        quality=data.get("quality", "Good"), bedtime=data.get("bedtime"),
+        wake_time=data.get("wake_time"), notes=data.get("notes", "")
     )
     db.session.add(sleep_log)
     db.session.commit()
@@ -185,16 +197,11 @@ def add_sleep():
 @app.route("/api/sleep/<int:user_id>", methods=["GET"])
 def get_sleep_logs(user_id):
     sleep_logs = SleepLog.query.filter_by(user_id=user_id).order_by(SleepLog.date.desc()).all()
-    result = [{
-        "id": s.id,
-        "duration": s.duration,
-        "quality": s.quality,
-        "bedtime": s.bedtime,
-        "wake_time": s.wake_time,
-        "notes": s.notes,
+    return jsonify([{
+        "id": s.id, "duration": s.duration, "quality": s.quality,
+        "bedtime": s.bedtime, "wake_time": s.wake_time, "notes": s.notes,
         "date": s.date.strftime("%Y-%m-%d %H:%M")
-    } for s in sleep_logs]
-    return jsonify(result)
+    } for s in sleep_logs])
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -205,11 +212,9 @@ def get_sleep_logs(user_id):
 def add_meditation():
     data = request.json
     meditation = Meditation(
-        user_id=data["user_id"],
-        duration=data["duration"],
+        user_id=data["user_id"], duration=data["duration"],
         meditation_type=data.get("meditation_type", "Mindfulness"),
-        mood_before=data.get("mood_before"),
-        mood_after=data.get("mood_after"),
+        mood_before=data.get("mood_before"), mood_after=data.get("mood_after"),
         notes=data.get("notes", "")
     )
     db.session.add(meditation)
@@ -220,16 +225,11 @@ def add_meditation():
 @app.route("/api/meditations/<int:user_id>", methods=["GET"])
 def get_meditations(user_id):
     meditations = Meditation.query.filter_by(user_id=user_id).order_by(Meditation.date.desc()).all()
-    result = [{
-        "id": m.id,
-        "duration": m.duration,
-        "meditation_type": m.meditation_type,
-        "mood_before": m.mood_before,
-        "mood_after": m.mood_after,
-        "notes": m.notes,
-        "date": m.date.strftime("%Y-%m-%d %H:%M")
-    } for m in meditations]
-    return jsonify(result)
+    return jsonify([{
+        "id": m.id, "duration": m.duration, "meditation_type": m.meditation_type,
+        "mood_before": m.mood_before, "mood_after": m.mood_after,
+        "notes": m.notes, "date": m.date.strftime("%Y-%m-%d %H:%M")
+    } for m in meditations])
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -239,12 +239,7 @@ def get_meditations(user_id):
 @app.route("/api/journals", methods=["POST"])
 def add_journal():
     data = request.json
-    journal = Journal(
-        user_id=data["user_id"],
-        content=data["content"],
-        mood=data.get("mood", "neutral"),
-        date=datetime.now()
-    )
+    journal = Journal(user_id=data["user_id"], content=data["content"], mood=data.get("mood", "neutral"), date=datetime.now())
     db.session.add(journal)
     db.session.commit()
     return jsonify({"message": "Journal saved", "id": journal.id})
@@ -253,15 +248,7 @@ def add_journal():
 @app.route("/api/journals/<int:user_id>", methods=["GET"])
 def get_journals(user_id):
     journals = Journal.query.filter_by(user_id=user_id).order_by(Journal.date.desc()).all()
-    result = []
-    for j in journals:
-        result.append({
-            "id": j.id,
-            "content": j.content,
-            "mood": j.mood,
-            "date": j.date.strftime("%Y-%m-%d %H:%M")
-        })
-    return jsonify(result)
+    return jsonify([{"id": j.id, "content": j.content, "mood": j.mood, "date": j.date.strftime("%Y-%m-%d %H:%M")} for j in journals])
 
 
 @app.route("/api/journals/<int:journal_id>", methods=["DELETE"])
@@ -283,40 +270,19 @@ def get_all_stats(user_id):
     week_start = datetime.now() - timedelta(days=datetime.now().weekday())
     week_start = week_start.replace(hour=0, minute=0, second=0, microsecond=0)
 
-    exercises = Exercise.query.filter(
-        Exercise.user_id == user_id,
-        Exercise.date >= week_start
-    ).all()
+    exercises = Exercise.query.filter(Exercise.user_id == user_id, Exercise.date >= week_start).all()
     exercise_total = sum(e.duration for e in exercises)
 
-    sleep_logs = SleepLog.query.filter(
-        SleepLog.user_id == user_id,
-        SleepLog.date >= week_start
-    ).all()
+    sleep_logs = SleepLog.query.filter(SleepLog.user_id == user_id, SleepLog.date >= week_start).all()
     sleep_total = sum(s.duration for s in sleep_logs)
 
-    meditations = Meditation.query.filter(
-        Meditation.user_id == user_id,
-        Meditation.date >= week_start
-    ).all()
+    meditations = Meditation.query.filter(Meditation.user_id == user_id, Meditation.date >= week_start).all()
     meditation_total = sum(m.duration for m in meditations)
 
     return jsonify({
-        "exercise": {
-            "current": exercise_total,
-            "goal": 300,
-            "percentage": round((exercise_total / 300) * 100) if exercise_total else 0
-        },
-        "sleep": {
-            "current": round(sleep_total, 1),
-            "goal": 56,
-            "percentage": round((sleep_total / 56) * 100) if sleep_total else 0
-        },
-        "meditation": {
-            "current": meditation_total,
-            "goal": 140,
-            "percentage": round((meditation_total / 140) * 100) if meditation_total else 0
-        }
+        "exercise": {"current": exercise_total, "goal": 300, "percentage": round((exercise_total / 300) * 100) if exercise_total else 0},
+        "sleep": {"current": round(sleep_total, 1), "goal": 56, "percentage": round((sleep_total / 56) * 100) if sleep_total else 0},
+        "meditation": {"current": meditation_total, "goal": 140, "percentage": round((meditation_total / 140) * 100) if meditation_total else 0},
     })
 
 
@@ -327,12 +293,7 @@ def get_all_stats(user_id):
 @app.route("/api/feedback", methods=["POST"])
 def add_feedback():
     data = request.json
-    fb = Feedback(
-        user_id=data.get("user_id"),
-        category=data.get("category"),
-        rating=data.get("rating"),
-        message=data.get("message")
-    )
+    fb = Feedback(user_id=data.get("user_id"), category=data.get("category"), rating=data.get("rating"), message=data.get("message"))
     db.session.add(fb)
     db.session.commit()
     return jsonify({"message": "Feedback saved", "id": fb.id})
@@ -341,28 +302,13 @@ def add_feedback():
 @app.route("/api/feedback/<int:user_id>", methods=["GET"])
 def get_feedback(user_id):
     feedbacks = Feedback.query.filter_by(user_id=user_id).order_by(Feedback.date.desc()).all()
-    result = [{
-        "id": f.id,
-        "category": f.category,
-        "rating": f.rating,
-        "message": f.message,
-        "date": f.date.strftime("%Y-%m-%d %H:%M")
-    } for f in feedbacks]
-    return jsonify(result)
+    return jsonify([{"id": f.id, "category": f.category, "rating": f.rating, "message": f.message, "date": f.date.strftime("%Y-%m-%d %H:%M")} for f in feedbacks])
 
 
 @app.route("/api/feedback/all", methods=["GET"])
 def get_all_feedback():
     feedbacks = Feedback.query.order_by(Feedback.date.desc()).all()
-    result = [{
-        "id": f.id,
-        "user_id": f.user_id,
-        "category": f.category,
-        "rating": f.rating,
-        "message": f.message,
-        "date": f.date.strftime("%Y-%m-%d %H:%M")
-    } for f in feedbacks]
-    return jsonify(result)
+    return jsonify([{"id": f.id, "user_id": f.user_id, "category": f.category, "rating": f.rating, "message": f.message, "date": f.date.strftime("%Y-%m-%d %H:%M")} for f in feedbacks])
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -430,17 +376,9 @@ Provide general emotional support and wellness guidance only.
 
     try:
         messages = [{"role": "system", "content": system_prompt}]
-
         for msg in conversation_history:
-            messages.append({
-                "role": msg["role"],
-                "content": msg["content"]
-            })
-
-        messages.append({
-            "role": "user",
-            "content": user_message
-        })
+            messages.append({"role": msg["role"], "content": msg["content"]})
+        messages.append({"role": "user", "content": user_message})
 
         chat_completion = groq_client.chat.completions.create(
             messages=messages,
@@ -449,13 +387,8 @@ Provide general emotional support and wellness guidance only.
             max_tokens=1024,
             top_p=0.9,
         )
-
         bot_response = chat_completion.choices[0].message.content
-
-        return jsonify({
-            "response": bot_response,
-            "success": True
-        })
+        return jsonify({"response": bot_response, "success": True})
 
     except Exception as e:
         print(f"Groq API Error: {str(e)}")
@@ -465,10 +398,6 @@ Provide general emotional support and wellness guidance only.
             "error": str(e)
         }), 500
 
-
-# ═══════════════════════════════════════════════════════════════
-# TEST ROUTE — only one!
-# ═══════════════════════════════════════════════════════════════
 
 @app.route("/")
 def home():

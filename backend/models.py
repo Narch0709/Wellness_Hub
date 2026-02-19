@@ -3,12 +3,14 @@ from datetime import datetime
 
 db = SQLAlchemy()
 
-# User Model
+# User Model — extended with bio + avatar_color for profile editing
 class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100))
     email = db.Column(db.String(120), unique=True)
     password = db.Column(db.String(200))
+    bio = db.Column(db.Text, default='')                    # ✨ new
+    avatar_color = db.Column(db.String(30), default='blue') # ✨ new
 
 
 # Mood Model
@@ -64,7 +66,7 @@ class Meditation(db.Model):
     date = db.Column(db.DateTime, default=datetime.utcnow)
 
 
-# Journal Model ✨ (friend's addition)
+# Journal Model
 class Journal(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer)
@@ -73,7 +75,7 @@ class Journal(db.Model):
     date = db.Column(db.DateTime, default=datetime.utcnow)
 
 
-# Feedback Model ✨ (your addition)
+# Feedback Model
 class Feedback(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer)
