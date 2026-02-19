@@ -167,8 +167,6 @@ const ChatbotDrawer = ({ isOpen, onClose, user }) => {
   );
 };
 
-<<<<<<< HEAD
+
 export default ChatbotDrawer;
-=======
-export default ChatbotDrawer;
->>>>>>> ac6e0a977b7b57376d558247f6f5fb44f190c451
+
