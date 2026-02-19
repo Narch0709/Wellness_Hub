@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   LayoutDashboard, 
   Heart, 
@@ -16,6 +16,7 @@ import ActivityTracker from './pages/ActivityTracker';
 import Feedback from './pages/Feedback';
 import Support from './pages/Support';
 import AIChatbot from './pages/AIChatbot';
+import Appointment from './pages/Appointment';
 
 import Login from './pages/Login';
 import Signup from './pages/Signup';
@@ -25,11 +26,37 @@ import ProfileEditModal from './components/ProfileEditModal';
 
 function App() {
   const [currentPage, setCurrentPage] = useState('dashboard');
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  const [isLoggedIn, setIsLoggedIn] = useState(() => {
+    const saved = localStorage.getItem('isLoggedIn');
+    return saved === 'true';
+  });
+
   const [showSignup, setShowSignup] = useState(false);
-  const [user, setUser] = useState(null);
+
+  // ✅ merged user persistence
+  const [user, setUser] = useState(() => {
+    const savedUser = localStorage.getItem('user');
+    return savedUser ? JSON.parse(savedUser) : null;
+  });
+
+  // ✅ ur features
   const [chatOpen, setChatOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+
+  // ✅ teammate appointment feature
+  const [appointmentCounselorId, setAppointmentCounselorId] = useState(null);
+
+  // save login + user
+  useEffect(() => {
+    localStorage.setItem('isLoggedIn', isLoggedIn.toString());
+
+    if (user) {
+      localStorage.setItem('user', JSON.stringify(user));
+    } else {
+      localStorage.removeItem('user');
+    }
+  }, [isLoggedIn, user]);
 
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -60,10 +87,18 @@ function App() {
     setCurrentPage('dashboard');
     setChatOpen(false);
     setProfileOpen(false);
+
+    localStorage.removeItem('isLoggedIn');
+    localStorage.removeItem('user');
   };
 
   const switchToSignup = () => setShowSignup(true);
   const switchToLogin = () => setShowSignup(false);
+
+  const navigateToAppointment = (counselorId) => {
+    setAppointmentCounselorId(counselorId);
+    setCurrentPage('appointment');
+  };
 
   const renderPage = () => {
     switch (currentPage) {
@@ -73,8 +108,22 @@ function App() {
       case 'activity': return <ActivityTracker user={user} />;
       case 'feedback': return <Feedback user={user} />;
       case 'chatbot': return <AIChatbot user={user} />;
-      case 'support': return <Support user={user} />;
-      default: return <Dashboard user={user} />;
+      case 'support':
+        return (
+          <Support
+            user={user}
+            onNavigateToAppointment={navigateToAppointment}
+          />
+        );
+      case 'appointment':
+        return (
+          <Appointment
+            counselorId={appointmentCounselorId}
+            onBack={() => setCurrentPage('support')}
+          />
+        );
+      default:
+        return <Dashboard user={user} />;
     }
   };
 
@@ -88,6 +137,7 @@ function App() {
 
   return (
     <div className="flex h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-emerald-50 overflow-hidden">
+      
       <Sidebar 
         navItems={navItems}
         currentPage={currentPage}
@@ -104,14 +154,12 @@ function App() {
         </div>
       </main>
 
-      {/* AI Chatbot Drawer — slides up from bottom of content area */}
       <ChatbotDrawer
         isOpen={chatOpen}
         onClose={() => setChatOpen(false)}
         user={user}
       />
 
-      {/* Profile Edit Modal */}
       {profileOpen && (
         <ProfileEditModal
           user={user}
