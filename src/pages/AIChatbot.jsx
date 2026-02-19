@@ -3,13 +3,13 @@ import { Send, Bot, User, AlertCircle, Phone, Sparkles, Heart } from 'lucide-rea
 
 const AIChatbot = () => {
   const [messages, setMessages] = useState([
-  {
-    id: 1,
-    type: 'bot',
-    text: "Hey there! 👋 How's it going?",
-    timestamp: new Date().toISOString(),
-  }
-]);
+    {
+      id: 1,
+      type: 'bot',
+      text: "Hey there! 👋 How's it going?",
+      timestamp: new Date().toISOString(),
+    }
+  ]);
   const [inputMessage, setInputMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef(null);
@@ -22,42 +22,32 @@ const AIChatbot = () => {
     scrollToBottom();
   }, [messages]);
 
-  // Call backend API with Groq
-  // Call backend API with Groq
-const getBotResponse = async (userMessage) => {
-  try {
-    // Build conversation history for API
-    const history = messages
-      .filter(msg => msg.type !== 'bot' || msg.id !== 1) // Skip initial greeting
-      .map(msg => ({
-        role: msg.type === 'user' ? 'user' : 'assistant',
-        content: msg.text
-      }));
+  const getBotResponse = async (userMessage) => {
+    try {
+      const history = messages
+        .filter(msg => msg.type !== 'bot' || msg.id !== 1)
+        .map(msg => ({
+          role: msg.type === 'user' ? 'user' : 'assistant',
+          content: msg.text
+        }));
 
-    const response = await fetch('http://localhost:5000/api/chat', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ 
-        message: userMessage,
-        history: history  // ← Send conversation history
-      }),
-    });
+      const response = await fetch('http://localhost:5000/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: userMessage, history }),
+      });
 
-    const data = await response.json();
-    return data.response;
-    
-  } catch (error) {
-    console.error('Error calling chat API:', error);
-    return "I'm having trouble connecting right now. Please try again in a moment. If you need immediate help, please call 988 or text HOME to 741741.";
-  }
-};
+      const data = await response.json();
+      return data.response;
+    } catch (error) {
+      console.error('Error calling chat API:', error);
+      return "I'm having trouble connecting right now. Please try again in a moment. If you need immediate help, please call NIMHANS at 080-46110007.";
+    }
+  };
 
   const handleSendMessage = async () => {
     if (inputMessage.trim() === '') return;
 
-    // Add user message
     const userMessage = {
       id: messages.length + 1,
       type: 'user',
@@ -70,16 +60,15 @@ const getBotResponse = async (userMessage) => {
     setInputMessage('');
     setIsTyping(true);
 
-    // Get bot response from API
     const botText = await getBotResponse(currentInput);
-    
+
     const botResponse = {
       id: messages.length + 2,
       type: 'bot',
       text: botText,
       timestamp: new Date().toISOString(),
     };
-    
+
     setMessages(prev => [...prev, botResponse]);
     setIsTyping(false);
   };
@@ -106,6 +95,7 @@ const getBotResponse = async (userMessage) => {
 
   return (
     <div className="space-y-6 animate-fadeIn h-full flex flex-col">
+
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -121,55 +111,62 @@ const getBotResponse = async (userMessage) => {
         </div>
       </div>
 
-      {/* Emergency Support Banner */}
-      <div className="bg-gradient-to-r from-rose-500 to-red-600 rounded-2xl p-6 shadow-xl text-white">
-        <div className="flex items-start gap-4">
-          <div className="bg-white/20 backdrop-blur-sm rounded-full p-3">
-            <AlertCircle className="w-6 h-6" />
-          </div>
-          <div className="flex-1">
-            <h3 className="text-xl font-bold mb-2">Need Immediate Help?</h3>
-            <p className="text-white/90 mb-3">
-              If you're in crisis or need urgent support, please reach out immediately:
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <button className="bg-white text-rose-600 font-bold px-5 py-2.5 rounded-xl hover:shadow-xl transition-all duration-300 hover:scale-105 flex items-center gap-2">
-                <Phone className="w-4 h-4" />
-                Call 988
-              </button>
-              <button className="bg-white/20 backdrop-blur-sm text-white font-semibold px-5 py-2.5 rounded-xl hover:bg-white/30 transition-all duration-300">
-                Text HOME to 741741
-              </button>
-            </div>
+      {/* ── Emergency Banner — matches screenshot style ── */}
+      <div className="bg-gradient-to-r from-rose-500 to-red-500 rounded-2xl p-5 shadow-lg text-white flex items-start gap-4">
+        {/* Icon */}
+        <div className="bg-white/20 rounded-full p-2.5 flex-shrink-0 mt-0.5">
+          <AlertCircle className="w-5 h-5 text-white" />
+        </div>
+
+        {/* Text + Buttons */}
+        <div className="flex-1">
+          <h3 className="text-lg font-bold mb-1">In Crisis? Get Immediate Help</h3>
+          <p className="text-white/85 text-sm mb-4 leading-relaxed">
+            If you're experiencing a mental health emergency, please reach out immediately.
+            Help is available, and you don't have to face this alone.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <a
+              href="tel:08046110007"
+              className="bg-white text-rose-600 font-bold text-sm px-5 py-2.5 rounded-xl hover:shadow-xl transition-all duration-300 hover:scale-105 flex items-center gap-2"
+            >
+              <Phone className="w-4 h-4" />
+              Call NIMHANS Helpline
+            </a>
+            <a
+              href="tel:09152987821"
+              className="bg-white/25 backdrop-blur-sm text-white font-semibold text-sm px-5 py-2.5 rounded-xl hover:bg-white/35 transition-all duration-300 flex items-center gap-2"
+            >
+              <Phone className="w-4 h-4" />
+              Call iCall
+            </a>
           </div>
         </div>
       </div>
 
       {/* Chat Container */}
       <div className="flex-1 bg-white/80 backdrop-blur-sm rounded-3xl shadow-xl border border-slate-200/60 flex flex-col overflow-hidden">
-        {/* Chat Messages */}
+
+        {/* Messages */}
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
           {messages.map((message) => (
             <div
               key={message.id}
               className={`flex gap-3 ${message.type === 'user' ? 'flex-row-reverse' : 'flex-row'}`}
             >
-              {/* Avatar */}
               <div className={`
                 flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center shadow-lg
-                ${message.type === 'user' 
-                  ? 'bg-gradient-to-br from-blue-400 to-indigo-500' 
+                ${message.type === 'user'
+                  ? 'bg-gradient-to-br from-blue-400 to-indigo-500'
                   : 'bg-gradient-to-br from-emerald-400 to-green-500'
                 }
               `}>
-                {message.type === 'user' ? (
-                  <User className="w-5 h-5 text-white" />
-                ) : (
-                  <Bot className="w-5 h-5 text-white" />
-                )}
+                {message.type === 'user'
+                  ? <User className="w-5 h-5 text-white" />
+                  : <Bot className="w-5 h-5 text-white" />
+                }
               </div>
 
-              {/* Message Bubble */}
               <div className={`
                 max-w-2xl rounded-2xl px-5 py-3 shadow-md
                 ${message.type === 'user'
@@ -200,7 +197,6 @@ const getBotResponse = async (userMessage) => {
               </div>
             </div>
           )}
-
           <div ref={messagesEndRef} />
         </div>
 
@@ -220,7 +216,7 @@ const getBotResponse = async (userMessage) => {
           </div>
         </div>
 
-        {/* Input Area */}
+        {/* Input */}
         <div className="p-6 border-t border-slate-200 bg-white">
           <div className="flex gap-3">
             <textarea
@@ -247,7 +243,7 @@ const getBotResponse = async (userMessage) => {
         </div>
       </div>
 
-      {/* Support Resources */}
+      {/* Support Resource Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-2xl p-5 border border-purple-100">
           <div className="flex items-center gap-3 mb-3">
@@ -277,6 +273,7 @@ const getBotResponse = async (userMessage) => {
           </p>
         </div>
       </div>
+
     </div>
   );
 };

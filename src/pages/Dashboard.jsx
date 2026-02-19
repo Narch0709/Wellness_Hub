@@ -318,7 +318,7 @@ const MentalWellnessSection = ({ moods, meditations, sleepLogs, stats, loading }
 };
 
 // ─── Main Dashboard ──────────────────────────────────────────────────────────
-const Dashboard = () => {
+const Dashboard = ({ onNavigate }) => {
   const [loading, setLoading] = useState(true);
   const [moods, setMoods] = useState([]);
   const [activities, setActivities] = useState([]);
@@ -416,8 +416,8 @@ const Dashboard = () => {
               : `${journals.length} journal entries · Wellness score ${wellnessScore}% · ${meditations.length} meditation sessions logged. Keep going! 🌱`}
           </p>
           <div className="flex gap-3 flex-wrap">
-            <button className="bg-white text-indigo-600 font-bold text-sm px-5 py-2.5 rounded-xl hover:shadow-lg hover:scale-105 transition-all duration-200">Explore Resources</button>
-            <button className="bg-white/20 backdrop-blur-sm text-white font-bold text-sm px-5 py-2.5 rounded-xl hover:bg-white/30 transition-all duration-200">Track Mood</button>
+            <button onClick={() => onNavigate?.('wellness')} className="bg-white text-indigo-600 font-bold text-sm px-5 py-2.5 rounded-xl hover:shadow-lg hover:scale-105 transition-all duration-200">Explore Resources</button>
+            <button onClick={() => onNavigate?.('mood')} className="bg-white/20 backdrop-blur-sm text-white font-bold text-sm px-5 py-2.5 rounded-xl hover:bg-white/30 transition-all duration-200">Track Mood</button>
           </div>
         </div>
       </div>

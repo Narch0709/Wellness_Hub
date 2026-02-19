@@ -31,7 +31,6 @@ const Sidebar = ({ navItems, currentPage, setCurrentPage, user, onLogout, onOpen
               <div className="w-10 h-10 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-full flex items-center justify-center shadow-md group-hover:scale-105 transition-transform duration-300">
                 <User className="w-5 h-5 text-white" />
               </div>
-              {/* Edit badge */}
               <span className="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-400 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                 <svg className="w-2.5 h-2.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536M9 11l6-6 3 3-6 6H9v-3z" />
@@ -75,7 +74,7 @@ const Sidebar = ({ navItems, currentPage, setCurrentPage, user, onLogout, onOpen
         })}
       </nav>
 
-      {/* ✨ AI Chatbot Button — Glowing highlight */}
+      {/* AI Chatbot Button */}
       <div className="px-4 pb-3">
         <button
           onClick={onOpenChat}
@@ -86,16 +85,13 @@ const Sidebar = ({ navItems, currentPage, setCurrentPage, user, onLogout, onOpen
             animation: 'gradientShift 3s ease infinite',
           }}
         >
-          {/* Outer glow ring */}
           <span className="absolute inset-0 rounded-xl opacity-60 blur-sm"
             style={{ background: 'linear-gradient(135deg, #10b981, #3b82f6, #8b5cf6)', animation: 'pulse 2s ease-in-out infinite' }} />
-          {/* Shimmer sweep */}
           <span className="absolute inset-0 rounded-xl overflow-hidden">
             <span className="absolute inset-0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700 bg-gradient-to-r from-transparent via-white/20 to-transparent" />
           </span>
           <MessageCircle className="w-5 h-5 text-white relative z-10 drop-shadow" />
           <span className="font-bold text-white relative z-10 text-sm tracking-wide drop-shadow">AI Wellness Chat</span>
-          {/* Live dot */}
           <span className="ml-auto relative z-10 flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-white animate-ping absolute" />
             <span className="w-2 h-2 rounded-full bg-white relative" />
@@ -119,7 +115,11 @@ const Sidebar = ({ navItems, currentPage, setCurrentPage, user, onLogout, onOpen
         <div className="bg-gradient-to-br from-emerald-50 to-blue-50 rounded-xl p-4 border border-emerald-100">
           <p className="text-sm font-semibold text-slate-800 mb-1">Need Help?</p>
           <p className="text-xs text-slate-600 mb-3">We're here 24/7 for you</p>
-          <button className="w-full bg-gradient-to-r from-emerald-400 to-blue-500 text-white text-sm font-semibold py-2.5 rounded-lg hover:shadow-lg transition-all duration-300 hover:scale-105">
+          {/* ✅ Now navigates to Support page */}
+          <button
+            onClick={() => setCurrentPage('support')}
+            className="w-full bg-gradient-to-r from-emerald-400 to-blue-500 text-white text-sm font-semibold py-2.5 rounded-lg hover:shadow-lg transition-all duration-300 hover:scale-105"
+          >
             Contact Support
           </button>
         </div>
