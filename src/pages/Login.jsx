@@ -48,16 +48,7 @@ const Login = ({ onLogin, onSwitchToSignup }) => {
     }
   };
 
-  // Demo accounts
-  const demoAccounts = [
-    { email: 'employee@company.com', password: 'demo123' },
-    { email: 'john.doe@company.com', password: 'demo123' },
-  ];
-
-  const handleDemoLogin = (demoEmail) => {
-    setEmail(demoEmail);
-    setPassword('demo123');
-  };
+  
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-emerald-50 flex items-center justify-center p-4">
@@ -107,24 +98,7 @@ const Login = ({ onLogin, onSwitchToSignup }) => {
             </p>
           </div>
 
-          {/* DEMO ACCOUNTS */}
-          <div className="bg-gradient-to-br from-blue-50 to-emerald-50 rounded-xl p-4 mb-6 border border-blue-100">
-            <p className="text-sm font-semibold text-slate-800 mb-2">
-              Demo Access
-            </p>
-
-            <div className="flex flex-wrap gap-2">
-              {demoAccounts.map((acc, i) => (
-                <button
-                  key={i}
-                  onClick={() => handleDemoLogin(acc.email)}
-                  className="text-xs bg-white text-blue-600 font-semibold px-3 py-1.5 rounded-lg border border-blue-200"
-                >
-                  {acc.email}
-                </button>
-              ))}
-            </div>
-          </div>
+         
 
           {/* FORM */}
           <form onSubmit={handleSubmit} className="space-y-6">

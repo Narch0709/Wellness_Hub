@@ -21,25 +21,36 @@ import Appointment from './pages/Appointment';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import Sidebar from './components/Sidebar';
-
+import ChatbotDrawer from './components/ChatbotDrawer';
+import ProfileEditModal from './components/ProfileEditModal';
 
 function App() {
-  // Initialize state from localStorage to persist login
   const [currentPage, setCurrentPage] = useState('dashboard');
+
   const [isLoggedIn, setIsLoggedIn] = useState(() => {
     const saved = localStorage.getItem('isLoggedIn');
     return saved === 'true';
   });
+
   const [showSignup, setShowSignup] = useState(false);
+
+  // ✅ merged user persistence
   const [user, setUser] = useState(() => {
     const savedUser = localStorage.getItem('user');
     return savedUser ? JSON.parse(savedUser) : null;
   });
+
+  // ✅ ur features
+  const [chatOpen, setChatOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+
+  // ✅ teammate appointment feature
   const [appointmentCounselorId, setAppointmentCounselorId] = useState(null);
 
-  // Save login state to localStorage whenever it changes
+  // save login + user
   useEffect(() => {
     localStorage.setItem('isLoggedIn', isLoggedIn.toString());
+
     if (user) {
       localStorage.setItem('user', JSON.stringify(user));
     } else {
@@ -74,6 +85,9 @@ function App() {
     setIsLoggedIn(false);
     setShowSignup(false);
     setCurrentPage('dashboard');
+    setChatOpen(false);
+    setProfileOpen(false);
+
     localStorage.removeItem('isLoggedIn');
     localStorage.removeItem('user');
   };
@@ -81,7 +95,6 @@ function App() {
   const switchToSignup = () => setShowSignup(true);
   const switchToLogin = () => setShowSignup(false);
 
-  // Function to navigate to appointment page with counselor ID
   const navigateToAppointment = (counselorId) => {
     setAppointmentCounselorId(counselorId);
     setCurrentPage('appointment');
@@ -89,15 +102,28 @@ function App() {
 
   const renderPage = () => {
     switch (currentPage) {
-      case 'dashboard': return <Dashboard />;
-      case 'mood': return <MoodTracker />;
-      case 'wellness': return <WellnessResources />;
-      case 'activity': return <ActivityTracker />;
-      case 'feedback': return <Feedback />;
-      case 'chatbot': return <AIChatbot />;
-      case 'support': return <Support onNavigateToAppointment={navigateToAppointment} />;
-      case 'appointment': return <Appointment counselorId={appointmentCounselorId} onBack={() => setCurrentPage('support')} />;
-      default: return <Dashboard />;
+      case 'dashboard': return <Dashboard user={user} />;
+      case 'mood': return <MoodTracker user={user} />;
+      case 'wellness': return <WellnessResources user={user} />;
+      case 'activity': return <ActivityTracker user={user} />;
+      case 'feedback': return <Feedback user={user} />;
+      case 'chatbot': return <AIChatbot user={user} />;
+      case 'support':
+        return (
+          <Support
+            user={user}
+            onNavigateToAppointment={navigateToAppointment}
+          />
+        );
+      case 'appointment':
+        return (
+          <Appointment
+            counselorId={appointmentCounselorId}
+            onBack={() => setCurrentPage('support')}
+          />
+        );
+      default:
+        return <Dashboard user={user} />;
     }
   };
 
@@ -111,18 +137,36 @@ function App() {
 
   return (
     <div className="flex h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-emerald-50 overflow-hidden">
+      
       <Sidebar 
         navItems={navItems}
         currentPage={currentPage}
         setCurrentPage={setCurrentPage}
         user={user}
         onLogout={handleLogout}
+        onOpenChat={() => setChatOpen(true)}
+        onOpenProfile={() => setProfileOpen(true)}
       />
+
       <main className="flex-1 overflow-y-auto">
         <div className="max-w-7xl mx-auto p-8">
           {renderPage()}
         </div>
       </main>
+
+      <ChatbotDrawer
+        isOpen={chatOpen}
+        onClose={() => setChatOpen(false)}
+        user={user}
+      />
+
+      {profileOpen && (
+        <ProfileEditModal
+          user={user}
+          onClose={() => setProfileOpen(false)}
+          onSave={(updatedUser) => setUser(updatedUser)}
+        />
+      )}
     </div>
   );
 }
