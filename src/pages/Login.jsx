@@ -33,9 +33,10 @@ const Login = ({ onLogin, onSwitchToSignup }) => {
         localStorage.setItem("user_id", data.user_id);
 
         onLogin({
-          email: email,
-          name: email.split("@")[0]
-        });
+  email: data.email,
+  name: data.name,
+  user_id: data.user_id
+});
 
       } else {
         alert(data.message);

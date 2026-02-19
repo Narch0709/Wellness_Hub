@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { Calendar, BookOpen, Save, Trash2, ChevronDown, ChevronUp } from 'lucide-react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
-// Mood score & color map
+// ─── constants ───────────────────────────────────────────────────────────────
 const moodScore = { happy: 4, neutral: 3, stressed: 2, burnout: 1 };
 const moodColor = {
-  happy:   '#10b981', // green
-  neutral: '#3b82f6', // blue
-  stressed:'#f59e0b', // orange
-  burnout: '#f43f5e', // red
+  happy:   '#10b981',
+  neutral: '#3b82f6',
+  stressed:'#f59e0b',
+  burnout: '#f43f5e',
 };
 const moodLabel = {
   4: '😊 Happy',
@@ -17,48 +17,51 @@ const moodLabel = {
   1: '😞 Burnout',
 };
 
-// Custom colored dot for each mood
+const moods = [
+  { id: 'happy',    label: 'Happy',    emoji: '😊', color: 'from-emerald-400 to-green-500',  bgColor: 'bg-emerald-50'  },
+  { id: 'neutral',  label: 'Neutral',  emoji: '😐', color: 'from-blue-400 to-cyan-500',      bgColor: 'bg-blue-50'     },
+  { id: 'stressed', label: 'Stressed', emoji: '😰', color: 'from-orange-400 to-amber-500',   bgColor: 'bg-orange-50'   },
+  { id: 'burnout',  label: 'Burnout',  emoji: '😞', color: 'from-rose-400 to-red-500',       bgColor: 'bg-rose-50'     },
+];
+
+// ─── helper: defined at module level so it's always available ────────────────
+const getMoodEmoji = (mood) => moods.find(m => m.id === mood)?.emoji || '😐';
+
+// FIX: format "2024-01-15 14:30" → "Jan 15" for clean axis labels
+const formatDateLabel = (dateStr) => {
+  if (!dateStr) return '';
+  try {
+    // backend sends "YYYY-MM-DD HH:MM" — replace space with T for safe parsing
+    const d = new Date(dateStr.replace(' ', 'T'));
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  } catch {
+    return dateStr.slice(0, 10);
+  }
+};
+
+// ─── chart custom components ─────────────────────────────────────────────────
 const CustomDot = (props) => {
   const { cx, cy, payload } = props;
+  if (cx === undefined || cy === undefined) return null;
   const color = moodColor[payload.mood] || '#38bdf8';
-  return (
-    <circle
-      cx={cx}
-      cy={cy}
-      r={8}
-      fill={color}
-      stroke="#fff"
-      strokeWidth={2.5}
-    />
-  );
+  return <circle cx={cx} cy={cy} r={8} fill={color} stroke="#fff" strokeWidth={2.5} />;
 };
 
-// Custom active dot
 const CustomActiveDot = (props) => {
   const { cx, cy, payload } = props;
+  if (cx === undefined || cy === undefined) return null;
   const color = moodColor[payload.mood] || '#38bdf8';
-  return (
-    <circle
-      cx={cx}
-      cy={cy}
-      r={11}
-      fill={color}
-      stroke="#fff"
-      strokeWidth={3}
-      opacity={0.9}
-    />
-  );
+  return <circle cx={cx} cy={cy} r={11} fill={color} stroke="#fff" strokeWidth={3} opacity={0.9} />;
 };
 
-// Custom Tooltip
-const CustomTooltip = ({ active, payload, label }) => {
+const CustomTooltip = ({ active, payload }) => {
   if (active && payload && payload.length) {
-    const mood = payload[0].payload.mood;
+    const { mood, date } = payload[0].payload;
     const color = moodColor[mood] || '#38bdf8';
     const score = payload[0].value;
     return (
       <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-xl">
-        <p className="text-slate-400 text-xs mb-1">{label}</p>
+        <p className="text-slate-400 text-xs mb-1">{formatDateLabel(date)}</p>
         <div className="flex items-center gap-2">
           <div className="w-3 h-3 rounded-full" style={{ backgroundColor: color }} />
           <p className="text-slate-800 font-bold text-sm">{moodLabel[score]}</p>
@@ -69,6 +72,7 @@ const CustomTooltip = ({ active, payload, label }) => {
   return null;
 };
 
+// ─── main component ───────────────────────────────────────────────────────────
 const MoodTracker = () => {
   const [selectedMood, setSelectedMood] = useState(null);
   const [moodHistory, setMoodHistory] = useState([]);
@@ -80,13 +84,6 @@ const MoodTracker = () => {
   const [isSavingJournal, setIsSavingJournal] = useState(false);
   const [activeTab, setActiveTab] = useState('mood');
 
-  const moods = [
-    { id: 'happy',    label: 'Happy',   emoji: '😊', color: 'from-emerald-400 to-green-500',  bgColor: 'bg-emerald-50'  },
-    { id: 'neutral',  label: 'Neutral', emoji: '😐', color: 'from-blue-400 to-cyan-500',      bgColor: 'bg-blue-50'     },
-    { id: 'stressed', label: 'Stressed',emoji: '😰', color: 'from-orange-400 to-amber-500',   bgColor: 'bg-orange-50'   },
-    { id: 'burnout',  label: 'Burnout', emoji: '😞', color: 'from-rose-400 to-red-500',       bgColor: 'bg-rose-50'     },
-  ];
-
   const journalPrompts = [
     "What made you smile today?",
     "What's one thing you're grateful for?",
@@ -94,7 +91,6 @@ const MoodTracker = () => {
     "What are you looking forward to tomorrow?",
     "How did you take care of yourself today?",
   ];
-
   const [currentPrompt] = useState(
     journalPrompts[Math.floor(Math.random() * journalPrompts.length)]
   );
@@ -112,10 +108,12 @@ const MoodTracker = () => {
 
       const counts = { happy: 0, neutral: 0, stressed: 0, burnout: 0 };
 
+      // FIX: map to cleaned date labels for the chart
       const lineData = data.map((entry) => {
         if (counts[entry.mood] !== undefined) counts[entry.mood] += 1;
         return {
-          date: entry.date,
+          date: entry.date,                          // raw, used in tooltip
+          label: formatDateLabel(entry.date),        // clean label for XAxis
           score: moodScore[entry.mood] || 3,
           mood: entry.mood,
         };
@@ -196,8 +194,6 @@ const MoodTracker = () => {
     }
   };
 
-  const getMoodEmoji = (mood) => moods.find(m => m.id === mood)?.emoji || '😐';
-
   return (
     <div className="space-y-8">
 
@@ -229,7 +225,7 @@ const MoodTracker = () => {
         </button>
       </div>
 
-      {/* ══════════════ MOOD TAB ══════════════ */}
+      {/* ══════════ MOOD TAB ══════════ */}
       {activeTab === 'mood' && (
         <>
           {/* Mood Selection */}
@@ -297,29 +293,24 @@ const MoodTracker = () => {
             )}
           </div>
 
-          {/* COLOR INDICATED LINE CHART */}
+          {/* LINE CHART — FIX: dataKey="label" for XAxis */}
           <div className="bg-white/80 backdrop-blur-sm rounded-3xl p-8 shadow-xl border border-slate-200/60">
             <h2 className="text-2xl font-bold text-slate-800 mb-1">Your Mood Journey</h2>
             <p className="text-slate-500 mb-4">Mood trend over time — dots change color per mood</p>
 
-            {/* Color Legend */}
+            {/* Legend */}
             <div className="flex gap-5 mb-6 flex-wrap">
-              <span className="flex items-center gap-2 text-sm font-semibold text-emerald-600">
-                <span className="w-4 h-4 rounded-full bg-emerald-500 inline-block border-2 border-white shadow" />
-                Happy
-              </span>
-              <span className="flex items-center gap-2 text-sm font-semibold text-blue-600">
-                <span className="w-4 h-4 rounded-full bg-blue-500 inline-block border-2 border-white shadow" />
-                Neutral
-              </span>
-              <span className="flex items-center gap-2 text-sm font-semibold text-orange-500">
-                <span className="w-4 h-4 rounded-full bg-orange-400 inline-block border-2 border-white shadow" />
-                Stressed
-              </span>
-              <span className="flex items-center gap-2 text-sm font-semibold text-rose-500">
-                <span className="w-4 h-4 rounded-full bg-rose-500 inline-block border-2 border-white shadow" />
-                Burnout
-              </span>
+              {[
+                { label: 'Happy',    color: 'bg-emerald-500', text: 'text-emerald-600' },
+                { label: 'Neutral',  color: 'bg-blue-500',    text: 'text-blue-600'    },
+                { label: 'Stressed', color: 'bg-orange-400',  text: 'text-orange-500'  },
+                { label: 'Burnout',  color: 'bg-rose-500',    text: 'text-rose-500'    },
+              ].map(({ label, color, text }) => (
+                <span key={label} className={`flex items-center gap-2 text-sm font-semibold ${text}`}>
+                  <span className={`w-4 h-4 rounded-full ${color} inline-block border-2 border-white shadow`} />
+                  {label}
+                </span>
+              ))}
             </div>
 
             {moodHistory.length === 0 ? (
@@ -330,21 +321,27 @@ const MoodTracker = () => {
             ) : (
               <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={moodHistory} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
+                  <LineChart
+                    data={moodHistory}
+                    margin={{ top: 10, right: 20, left: 0, bottom: 10 }}
+                  >
                     <CartesianGrid strokeDasharray="4 4" stroke="#e2e8f0" />
+                    {/* FIX: use "label" key (formatted date) not raw "date" */}
                     <XAxis
-                      dataKey="date"
+                      dataKey="label"
                       stroke="#94a3b8"
-                      style={{ fontSize: '11px' }}
+                      tick={{ fontSize: 11 }}
                       tickLine={false}
+                      interval="preserveStartEnd"
                     />
                     <YAxis
                       domain={[1, 4]}
                       ticks={[1, 2, 3, 4]}
                       stroke="#94a3b8"
-                      style={{ fontSize: '13px' }}
+                      tick={{ fontSize: 13 }}
                       tickLine={false}
-                      tickFormatter={(v) => ['', '😞', '😰', '😐', '😊'][v]}
+                      tickFormatter={(v) => (['', '😞', '😰', '😐', '😊'][v] || '')}
+                      width={36}
                     />
                     <Tooltip content={<CustomTooltip />} />
                     <Line
@@ -355,6 +352,7 @@ const MoodTracker = () => {
                       dot={<CustomDot />}
                       activeDot={<CustomActiveDot />}
                       name="Mood"
+                      isAnimationActive={true}
                     />
                   </LineChart>
                 </ResponsiveContainer>
@@ -364,10 +362,10 @@ const MoodTracker = () => {
             {/* Mood Count Cards */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
               {[
-                { key: 'happy',    label: 'Happy',   emoji: '😊', bg: 'bg-emerald-50 border-emerald-100', dot: 'bg-emerald-500', text: 'text-emerald-700' },
-                { key: 'neutral',  label: 'Neutral', emoji: '😐', bg: 'bg-blue-50 border-blue-100',       dot: 'bg-blue-500',    text: 'text-blue-700'    },
-                { key: 'stressed', label: 'Stressed',emoji: '😰', bg: 'bg-orange-50 border-orange-100',   dot: 'bg-orange-400',  text: 'text-orange-600'  },
-                { key: 'burnout',  label: 'Burnout', emoji: '😞', bg: 'bg-rose-50 border-rose-100',       dot: 'bg-rose-500',    text: 'text-rose-600'    },
+                { key: 'happy',    label: 'Happy',    emoji: '😊', bg: 'bg-emerald-50 border-emerald-100', dot: 'bg-emerald-500', text: 'text-emerald-700' },
+                { key: 'neutral',  label: 'Neutral',  emoji: '😐', bg: 'bg-blue-50 border-blue-100',       dot: 'bg-blue-500',    text: 'text-blue-700'    },
+                { key: 'stressed', label: 'Stressed', emoji: '😰', bg: 'bg-orange-50 border-orange-100',   dot: 'bg-orange-400',  text: 'text-orange-600'  },
+                { key: 'burnout',  label: 'Burnout',  emoji: '😞', bg: 'bg-rose-50 border-rose-100',       dot: 'bg-rose-500',    text: 'text-rose-600'    },
               ].map((item) => (
                 <div key={item.key} className={`${item.bg} rounded-xl p-4 border`}>
                   <div className="flex items-center gap-2 mb-2">
@@ -384,7 +382,7 @@ const MoodTracker = () => {
         </>
       )}
 
-      {/* ══════════════ JOURNAL TAB ══════════════ */}
+      {/* ══════════ JOURNAL TAB ══════════ */}
       {activeTab === 'journal' && (
         <>
           {/* Write Journal */}
@@ -468,7 +466,6 @@ const MoodTracker = () => {
                       onClick={() => setExpandedJournal(expandedJournal === journal.id ? null : journal.id)}
                     >
                       <div className="flex items-center gap-3 flex-1 min-w-0">
-                        {/* Color dot based on mood */}
                         <div
                           className="w-3 h-3 rounded-full flex-shrink-0"
                           style={{ backgroundColor: moodColor[journal.mood] || '#94a3b8' }}
@@ -478,7 +475,7 @@ const MoodTracker = () => {
                           <p className="font-semibold text-slate-800 truncate">
                             {journal.content.substring(0, 70)}{journal.content.length > 70 ? '...' : ''}
                           </p>
-                          <p className="text-xs text-slate-400 mt-0.5">{journal.date}</p>
+                          <p className="text-xs text-slate-400 mt-0.5">{formatDateLabel(journal.date)}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 ml-3 flex-shrink-0">
@@ -502,7 +499,7 @@ const MoodTracker = () => {
                           <span className="text-xs font-semibold" style={{ color: moodColor[journal.mood] }}>
                             {getMoodEmoji(journal.mood)} {journal.mood}
                           </span>
-                          <span className="text-xs text-slate-400">{journal.date}</span>
+                          <span className="text-xs text-slate-400">{formatDateLabel(journal.date)}</span>
                         </div>
                       </div>
                     )}
