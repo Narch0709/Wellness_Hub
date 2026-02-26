@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { X, Send, MessageCircle, Sparkles, Bot, User, Loader2 } from 'lucide-react';
+import { X, Send, Sparkles, Bot, User, Loader2 } from 'lucide-react';
 
 const ChatbotDrawer = ({ isOpen, onClose, user }) => {
   const [messages, setMessages] = useState([
@@ -51,42 +51,40 @@ const ChatbotDrawer = ({ isOpen, onClose, user }) => {
     }
   };
 
+  if (!isOpen) return null;
+
   return (
     <>
       {/* Backdrop */}
-      {isOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[2px]"
-          onClick={onClose}
-        />
-      )}
-
-      {/* Drawer — slides up from bottom of content area (not sidebar) */}
       <div
-        className={`fixed bottom-0 right-0 z-50 flex flex-col transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)]
-          ${isOpen ? 'translate-y-0' : 'translate-y-full'}
-        `}
-        style={{
-          left: '18rem', /* sidebar width w-72 = 288px */
-          height: '70vh',
-          maxHeight: '640px',
-          minHeight: '400px',
-        }}
-      >
-        <div className="flex flex-col h-full mx-4 mb-4 rounded-2xl overflow-hidden shadow-2xl border border-white/30"
-          style={{ background: 'rgba(255,255,255,0.97)' }}>
+        className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm"
+        onClick={onClose}
+      />
 
+      {/* Centered floating modal */}
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+        <div
+          className="pointer-events-auto flex flex-col w-full max-w-2xl rounded-2xl overflow-hidden shadow-2xl border border-white/30 animate-fadeIn"
+          style={{
+            height: '82vh',
+            maxHeight: '820px',
+            minHeight: '520px',
+            background: 'rgba(255,255,255,0.98)',
+          }}
+        >
           {/* Header */}
-          <div className="flex items-center gap-3 px-5 py-4 border-b border-slate-100"
-            style={{ background: 'linear-gradient(135deg, #10b981, #3b82f6, #8b5cf6)' }}>
+          <div
+            className="flex items-center gap-3 px-5 py-4 border-b border-slate-100 flex-shrink-0"
+            style={{ background: 'linear-gradient(135deg, #10b981, #3b82f6, #8b5cf6)' }}
+          >
             <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center">
               <Sparkles className="w-5 h-5 text-white" />
             </div>
             <div className="flex-1">
-              <p className="font-bold text-white text-sm tracking-wide">AI Wellness Companion</p>
+              <p className="font-bold text-white text-base tracking-wide">AI Wellness Companion</p>
               <div className="flex items-center gap-1.5 mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
-                <span className="text-white/70 text-xs">Online & ready to listen</span>
+                <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse" />
+                <span className="text-white/70 text-sm">Online & ready to listen</span>
               </div>
             </div>
             <button
@@ -107,7 +105,7 @@ const ChatbotDrawer = ({ isOpen, onClose, user }) => {
                   </div>
                 )}
                 <div
-                  className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed shadow-sm
+                  className={`max-w-[75%] px-5 py-3 rounded-2xl text-base leading-relaxed shadow-sm
                     ${msg.role === 'user'
                       ? 'bg-gradient-to-br from-emerald-400 to-blue-500 text-white rounded-tr-sm'
                       : 'bg-slate-100 text-slate-800 rounded-tl-sm'
@@ -139,7 +137,7 @@ const ChatbotDrawer = ({ isOpen, onClose, user }) => {
           </div>
 
           {/* Input */}
-          <div className="px-4 py-3 border-t border-slate-100 bg-white">
+          <div className="px-4 py-3 border-t border-slate-100 bg-white flex-shrink-0">
             <div className="flex items-end gap-2 bg-slate-50 rounded-xl border border-slate-200 px-3 py-2 focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100 transition">
               <textarea
                 ref={inputRef}
@@ -147,19 +145,19 @@ const ChatbotDrawer = ({ isOpen, onClose, user }) => {
                 onChange={e => setInput(e.target.value)}
                 onKeyDown={handleKey}
                 rows={1}
-                className="flex-1 bg-transparent resize-none outline-none text-sm text-slate-800 placeholder-slate-400 max-h-28"
+                className="flex-1 bg-transparent resize-none outline-none text-base text-slate-800 placeholder-slate-400 max-h-28"
                 placeholder="Share what's on your mind..."
-                style={{ lineHeight: '1.5rem' }}
+                style={{ lineHeight: '1.6rem' }}
               />
               <button
                 onClick={sendMessage}
                 disabled={!input.trim() || loading}
-                className="p-2 rounded-lg bg-gradient-to-br from-emerald-400 to-blue-500 text-white disabled:opacity-40 hover:opacity-90 transition-all duration-200 hover:scale-105 flex-shrink-0 shadow"
+                className="p-2.5 rounded-lg bg-gradient-to-br from-emerald-400 to-blue-500 text-white disabled:opacity-40 hover:opacity-90 transition-all duration-200 hover:scale-105 flex-shrink-0 shadow"
               >
-                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
               </button>
             </div>
-            <p className="text-center text-xs text-slate-400 mt-2">Press Enter to send · Shift+Enter for new line</p>
+            <p className="text-center text-sm text-slate-400 mt-2">Press Enter to send · Shift+Enter for new line</p>
           </div>
         </div>
       </div>
@@ -167,6 +165,4 @@ const ChatbotDrawer = ({ isOpen, onClose, user }) => {
   );
 };
 
-
 export default ChatbotDrawer;
-

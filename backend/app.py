@@ -403,6 +403,7 @@ Provide general emotional support and wellness guidance only.
 def home():
     return {"msg": "API running with Groq integration!"}
 
-
 if __name__ == "__main__":
-    app.run(debug=True, use_reloader=False)
+    with app.app_context():
+        db.create_all()
+    app.run(debug=True)

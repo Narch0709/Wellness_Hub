@@ -102,7 +102,7 @@ function App() {
 
   const renderPage = () => {
     switch (currentPage) {
-      case 'dashboard': return <Dashboard user={user} />;
+      case 'dashboard': return <Dashboard user={user} onNavigate={setCurrentPage} />;
       case 'mood': return <MoodTracker user={user} />;
       case 'wellness': return <WellnessResources user={user} />;
       case 'activity': return <ActivityTracker user={user} />;
