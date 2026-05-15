@@ -1,4 +1,4 @@
-# 🌟 MURUGA Wellness Platform - Employee Mental Health & Wellness Dashboard
+#  Wellness Platform - Employee Mental Health & Wellness Dashboard
 
 The MURUGA Wellness Platform is a modern and responsive Employee Mental Health and Wellness Dashboard designed to promote workplace well-being and emotional balance. The interface follows a corporate wellness theme using calming colors such as soft blue, light green, white, and pastel gray, creating a peaceful, professional, and user-friendly environment.
 
